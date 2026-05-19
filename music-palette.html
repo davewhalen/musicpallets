@@ -1,0 +1,3079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Music Palette</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+    overscroll-behavior: none;
+    touch-action: none;
+  }
+  body {
+    background: #0a0a0f;
+    color: #fff;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  #app {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    position: relative;
+  }
+
+  /* Branding header — always visible at the very top */
+  #branding {
+    text-align: center;
+    padding: 5px 12px 4px;
+    background: linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0.35));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    z-index: 101;
+    user-select: none;
+    line-height: 1.25;
+  }
+  #branding .brand-title {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: rgba(255,255,255,0.95);
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+  #branding .brand-tagline {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: rgba(255,255,255,0.7);
+    margin-top: 1px;
+  }
+  #branding .brand-tagline a {
+    color: #ffd93d;
+    text-decoration: none;
+    border-bottom: 1px dotted rgba(255,217,61,0.55);
+  }
+  #branding .brand-tagline a:hover { color: #fff8a8; }
+  #branding .brand-tagline .at { color: rgba(255,255,255,0.5); margin: 0 1px; }
+
+  /* Top bar */
+  #topBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: rgba(0,0,0,0.45);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    z-index: 100;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .top-left, .top-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+    font-family: inherit;
+  }
+  .btn:active { background: rgba(255,255,255,0.28); transform: scale(0.97); }
+  .btn.primary { background: #4f8cff; border-color: #4f8cff; }
+  .btn.danger  { background: #ff4f6f; border-color: #ff4f6f; }
+  .btn.success { background: #4fff8c; color: #000; border-color: #4fff8c; }
+
+  .pill {
+    background: rgba(255,255,255,0.10);
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .pill.readout {
+    min-width: 54px;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    background: rgba(255,255,255,0.16);
+  }
+
+  /* Stage */
+  #stage {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    touch-action: none;
+    min-height: 0;
+  }
+
+  /* Themes */
+  body.theme-studio  #stage { background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%); }
+  body.theme-ocean   #stage { background: linear-gradient(180deg, #003366 0%, #006699 50%, #00b4d8 100%); }
+  body.theme-sunset  #stage { background: linear-gradient(180deg, #2c1810 0%, #6e2c2c 25%, #ff6b6b 55%, #ffb366 80%, #ffd93d 100%); }
+  body.theme-night   #stage { background: linear-gradient(180deg, #0a0a23 0%, #1a1a4e 60%, #0a0a23 100%); }
+
+  /* Scenery */
+  .scenery { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+
+  /* Night sky (the moon is now an interactive reward target — see below) */
+  body.theme-night .star {
+    position: absolute; background: white; border-radius: 50%;
+    animation: starpulse 3s ease-in-out infinite;
+  }
+  @keyframes starpulse { 0%,100%{opacity:.3} 50%{opacity:1} }
+
+  /* Sunset */
+  body.theme-sunset .sun {
+    position: absolute; top: 38%; left: 50%; transform: translateX(-50%);
+    width: 110px; height: 110px;
+    background: radial-gradient(circle, #fff3a8, #ff9800);
+    border-radius: 50%;
+    box-shadow: 0 0 80px rgba(255,200,0,0.55);
+  }
+  body.theme-sunset .silhouette {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 22%;
+    background: #1a0a05;
+    clip-path: polygon(0% 100%, 0% 65%, 8% 40%, 18% 55%, 28% 25%, 42% 50%, 55% 30%, 68% 55%, 82% 35%, 100% 60%, 100% 100%);
+  }
+
+  /* Ocean */
+  body.theme-ocean .wave {
+    position: absolute; left: -10%; width: 120%; height: 50px;
+    opacity: 0.25;
+    background: radial-gradient(ellipse at center bottom, white, transparent);
+    animation: wave 4s ease-in-out infinite;
+  }
+  @keyframes wave { 0%,100%{transform:translateX(0)} 50%{transform:translateX(25px)} }
+  body.theme-ocean .bubble {
+    position: absolute;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.25);
+    animation: bubble 6s linear infinite;
+  }
+  @keyframes bubble {
+    0%   { transform: translateY(0); opacity: 0; }
+    20%  { opacity: 1; }
+    100% { transform: translateY(-100vh); opacity: 0; }
+  }
+
+  /* Targets */
+  .target {
+    position: absolute;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    font-size: 18px;
+    font-weight: 800;
+    text-align: center;
+    color: white;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.15s ease;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.3),
+                inset 0 -8px 16px rgba(0,0,0,0.18),
+                inset 0 4px 8px rgba(255,255,255,0.3);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    will-change: transform;
+    padding: 4px;
+    line-height: 1.1;
+    z-index: 5;
+  }
+  .target.firing {
+    transform: scale(1.18);
+    box-shadow: 0 0 32px currentColor,
+                0 4px 16px rgba(0,0,0,0.3),
+                inset 0 -8px 16px rgba(0,0,0,0.18),
+                inset 0 4px 8px rgba(255,255,255,0.45);
+  }
+  .target .emoji {
+    font-size: 1.8em;
+    line-height: 1;
+    text-shadow: none;
+    pointer-events: none;
+    position: relative;
+    z-index: 3;
+  }
+  .target .label {
+    font-size: 1em;
+    line-height: 1.15;
+    pointer-events: none;
+    max-width: 95%;
+    word-break: break-word;
+    text-shadow:
+      1.5px 1.5px 0 rgba(0,0,0,0.7),
+      -1.5px -1.5px 0 rgba(0,0,0,0.7),
+      1.5px -1.5px 0 rgba(0,0,0,0.7),
+      -1.5px 1.5px 0 rgba(0,0,0,0.7),
+      0 0 6px rgba(0,0,0,0.5);
+    letter-spacing: 0.02em;
+    position: relative;
+    z-index: 3;
+  }
+
+  /* Big "fill-the-circle" semi-transparent label that sits behind the animal
+     emoji — lets you read the note name without losing the character. */
+  .target .label.bg-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--bg-label-size, 40px);
+    font-weight: 900;
+    line-height: 1;
+    color: rgba(255,255,255,0.55);
+    opacity: 1;
+    z-index: 1;
+    text-shadow:
+      2px 2px 0 rgba(0,0,0,0.35),
+      -2px -2px 0 rgba(0,0,0,0.35),
+      2px -2px 0 rgba(0,0,0,0.35),
+      -2px 2px 0 rgba(0,0,0,0.35);
+    letter-spacing: 0;
+    max-width: none;
+    word-break: normal;
+    pointer-events: none;
+  }
+  /* When there's an animal too, push the letter downward and the animal
+     upward so both are clearly visible instead of stacking on each other. */
+  .target .label.bg-label.with-emoji {
+    padding-top: 35%;
+  }
+  .target .emoji.shifted-up {
+    transform: translateY(-26%);
+  }
+
+  /* For small targets, the animal sits ON TOP OF the target circle so the
+     letter has the whole face to itself. Position is relative to the target,
+     centered horizontally above its top edge. */
+  .target .emoji.emoji-above {
+    position: absolute;
+    top: -38%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 1.7em;
+    line-height: 1;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.55));
+    z-index: 4;
+    pointer-events: none;
+  }
+  /* On reward (white moon) make the watermark label a soft dark tone instead */
+  .target[data-type="reward"] .label.bg-label {
+    color: rgba(60,40,0,0.32);
+    text-shadow: none;
+  }
+
+  /* Big central notation "watermark" — sits behind targets so you can read
+     the melody and see the circles at the same time. */
+  #notationWatermark {
+    position: absolute;
+    left: 4%;
+    right: 4%;
+    top: 50%;
+    transform: translateY(-50%);
+    text-align: center;
+    font-family: 'SF Mono', Menlo, Consolas, monospace;
+    font-size: clamp(28px, 7vw, 64px);
+    font-weight: 800;
+    color: rgba(255,255,255,0.18);
+    letter-spacing: 0.08em;
+    line-height: 1.35;
+    pointer-events: none;
+    z-index: 1;
+    user-select: none;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.35);
+    word-wrap: break-word;
+    white-space: pre-wrap;
+    max-height: 90%;
+    overflow: hidden;
+  }
+  #notationWatermark:empty { display: none; }
+  body.theme-night #notationWatermark    { color: rgba(255,255,255,0.22); }
+  body.theme-sunset #notationWatermark   { color: rgba(255,255,255,0.30); }
+  body.theme-ocean #notationWatermark    { color: rgba(255,255,255,0.22); }
+
+  .target[data-type="instrument"] { background: linear-gradient(135deg, #9c27b0, #673ab7) !important; }
+  .target[data-type="effect"]     { background: linear-gradient(135deg, #00bcd4, #009688) !important; }
+  .target[data-type="volume"]     { background: linear-gradient(135deg, #ff9800, #f57c00) !important; }
+  .target[data-type="octave"]     { background: linear-gradient(135deg, #4caf50, #388e3c) !important; }
+  .target[data-type="theme"]      { background: linear-gradient(135deg, #e91e63, #c2185b) !important; }
+  .target[data-type="panic"]      {
+    background: radial-gradient(circle at 35% 30%, #ff6b6b, #dc2626 55%, #7f1d1d) !important;
+    box-shadow: 0 4px 16px rgba(220,38,38,0.45),
+                inset 0 -8px 16px rgba(0,0,0,0.25),
+                inset 0 4px 8px rgba(255,255,255,0.3),
+                0 0 0 2px rgba(255,255,255,0.15);
+  }
+
+  /* Drum target — color depends on which percussion pattern it represents.
+     data-pat="<patternId>" is set at render time. */
+  .target[data-type="drum"] {
+    background: radial-gradient(circle at 35% 28%, #fca5a5, #b91c1c 55%, #450a0a) !important;
+    box-shadow: 0 4px 16px rgba(185,28,28,0.5),
+                inset 0 -8px 16px rgba(0,0,0,0.28),
+                inset 0 4px 8px rgba(255,255,255,0.35),
+                0 0 0 2px rgba(255,255,255,0.15);
+  }
+  .target[data-type="drum"][data-pat="kickSnare"]       { background: radial-gradient(circle at 35% 28%, #fda4af, #dc2626 55%, #7f1d1d) !important; box-shadow: 0 4px 16px rgba(220,38,38,0.45), inset 0 -8px 16px rgba(0,0,0,0.28), inset 0 4px 8px rgba(255,255,255,0.35); }
+  .target[data-type="drum"][data-pat="doubleKickSnare"] { background: radial-gradient(circle at 35% 28%, #fed7aa, #ea580c 55%, #7c2d12) !important; box-shadow: 0 4px 16px rgba(234,88,12,0.45),  inset 0 -8px 16px rgba(0,0,0,0.28), inset 0 4px 8px rgba(255,255,255,0.35); }
+  .target[data-type="drum"][data-pat="fourFloor"]       { background: radial-gradient(circle at 35% 28%, #fef3c7, #eab308 55%, #713f12) !important; box-shadow: 0 4px 16px rgba(234,179,8,0.45),  inset 0 -8px 16px rgba(0,0,0,0.28), inset 0 4px 8px rgba(255,255,255,0.4); }
+  .target[data-type="drum"][data-pat="shuffle"]         { background: radial-gradient(circle at 35% 28%, #bbf7d0, #16a34a 55%, #064e3b) !important; box-shadow: 0 4px 16px rgba(22,163,74,0.45),  inset 0 -8px 16px rgba(0,0,0,0.28), inset 0 4px 8px rgba(255,255,255,0.35); }
+  .target[data-type="drum"][data-pat="roll"]            { background: radial-gradient(circle at 35% 28%, #bfdbfe, #3b82f6 55%, #1e3a8a) !important; box-shadow: 0 4px 16px rgba(59,130,246,0.45), inset 0 -8px 16px rgba(0,0,0,0.28), inset 0 4px 8px rgba(255,255,255,0.35); }
+  .target[data-type="drum"][data-pat="crash"]           { background: radial-gradient(circle at 35% 28%, #e9d5ff, #a855f7 55%, #581c87) !important; box-shadow: 0 4px 16px rgba(168,85,247,0.45), inset 0 -8px 16px rgba(0,0,0,0.28), inset 0 4px 8px rgba(255,255,255,0.35); }
+
+  /* Backing-track jukebox target: hovering plays a chord progression */
+  .target[data-type="backing"] {
+    background: radial-gradient(circle at 35% 28%, #a78bfa, #6d28d9 55%, #3b0764) !important;
+    box-shadow: 0 4px 16px rgba(109,40,217,0.5),
+                inset 0 -8px 16px rgba(0,0,0,0.25),
+                inset 0 4px 8px rgba(255,255,255,0.35),
+                0 0 0 2px rgba(255,255,255,0.18);
+  }
+  .target[data-type="backing"][data-action="stop"] {
+    background: radial-gradient(circle at 35% 28%, #6b7280, #374151 55%, #111827) !important;
+    box-shadow: 0 4px 16px rgba(55,65,81,0.4),
+                inset 0 -8px 16px rgba(0,0,0,0.4),
+                inset 0 4px 8px rgba(255,255,255,0.2),
+                0 0 0 2px rgba(255,255,255,0.15);
+  }
+  /* Subtle "now playing" pulse when this backing target's progression is active */
+  .target[data-type="backing"].backing-active {
+    animation: backing-pulse 1.4s ease-in-out infinite !important;
+    box-shadow: 0 0 30px #c4b5fd,
+                0 4px 18px rgba(109,40,217,0.6),
+                inset 0 -8px 16px rgba(0,0,0,0.2),
+                inset 0 4px 10px rgba(255,255,255,0.5),
+                0 0 0 3px rgba(255,255,255,0.5) !important;
+  }
+  @keyframes backing-pulse {
+    0%,100% { filter: brightness(1); }
+    50%     { filter: brightness(1.25); }
+  }
+
+  /* Reward target: a big bright "moon-face" sphere with a built-in smile.
+     Hover/finger-slide over it to trigger a celebration (confetti, sparkles,
+     fireworks, or rainbow rings) plus any configured chord. */
+  .target[data-type="reward"] {
+    background:
+      radial-gradient(circle at 32% 26%, #ffffff 0%, #fdfdf4 45%, #f5efbc 82%, #e8d985 100%) !important;
+    box-shadow:
+      0 0 80px 6px rgba(255,255,240,0.55),
+      0 0 32px rgba(255,245,180,0.65),
+      0 4px 18px rgba(255,220,120,0.35),
+      inset 0 -8px 18px rgba(200,180,80,0.12),
+      inset 0 6px 14px rgba(255,255,255,0.85),
+      0 0 0 2px rgba(255,255,255,0.5) !important;
+  }
+  .target[data-type="reward"] .face-svg {
+    position: absolute;
+    top: 6%; left: 6%;
+    width: 88%; height: 88%;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .target[data-type="reward"] .label {
+    position: absolute;
+    bottom: 3%;
+    left: 4%; right: 4%;
+    font-size: 0.78em;
+    color: #2a1a00;
+    text-shadow:
+      1px 1px 0 rgba(255,255,255,0.95),
+      -1px -1px 0 rgba(255,255,255,0.95),
+      1px -1px 0 rgba(255,255,255,0.95),
+      -1px 1px 0 rgba(255,255,255,0.95);
+  }
+
+  /* Celebration effects (spawned dynamically when a reward target fires) */
+  .sparkle {
+    position: absolute;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    animation: sparkle-fly 1.3s ease-out forwards;
+    font-weight: 700;
+    will-change: transform, opacity;
+  }
+  @keyframes sparkle-fly {
+    0%   { opacity: 0; transform: translate(-50%,-50%) scale(0.3) rotate(0); }
+    20%  { opacity: 1; }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx,0)), calc(-50% + var(--dy,0))) scale(1.3) rotate(360deg); }
+  }
+  .confetti {
+    position: absolute;
+    width: 10px; height: 14px;
+    pointer-events: none;
+    border-radius: 2px;
+    transform: translate(-50%,-50%);
+    animation: confetti-fly 1.5s cubic-bezier(.2,.7,.3,1) forwards;
+    will-change: transform, opacity;
+  }
+  @keyframes confetti-fly {
+    0%   { opacity: 1; transform: translate(-50%,-50%) rotate(0); }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx,0)), calc(-50% + var(--dy,0) + 90px)) rotate(720deg); }
+  }
+  .firework {
+    position: absolute;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%,-50%);
+    animation: firework-fly 0.9s ease-out forwards;
+    will-change: transform, opacity;
+  }
+  @keyframes firework-fly {
+    0%   { opacity: 1; transform: translate(-50%,-50%) scale(1.2); box-shadow: 0 0 10px currentColor; }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx,0)), calc(-50% + var(--dy,0))) scale(0.2); }
+  }
+  .rainbow-ring {
+    position: absolute;
+    width: 40px; height: 40px;
+    border: 5px solid currentColor;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%,-50%);
+    animation: rainbow-ring-expand 1.0s ease-out forwards;
+    will-change: transform, opacity;
+  }
+  @keyframes rainbow-ring-expand {
+    0%   { opacity: 1; transform: translate(-50%,-50%) scale(0.3); }
+    100% { opacity: 0; transform: translate(-50%,-50%) scale(5); }
+  }
+  .speech {
+    position: absolute;
+    transform: translate(-50%,-50%);
+    pointer-events: none;
+    background: white;
+    color: #222;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 18px;
+    font-weight: 800;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    animation: speech-pop 1.2s ease-out forwards;
+    white-space: nowrap;
+    z-index: 50;
+  }
+  @keyframes speech-pop {
+    0%   { opacity: 0; transform: translate(-50%, calc(-50% + 30px)) scale(0.3); }
+    20%  { opacity: 1; transform: translate(-50%, -90%) scale(1.1); }
+    70%  { opacity: 1; transform: translate(-50%, -120%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -150%) scale(0.9); }
+  }
+
+  /* Movement animations */
+  @keyframes swim    { 0%,100%{transform:translate(0,0) rotate(-2deg)} 50%{transform:translate(14px,-8px) rotate(2deg)} }
+  @keyframes float   { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+  @keyframes drift   { 0%,100%{transform:translateX(0)} 50%{transform:translateX(15px)} }
+  @keyframes fly     { 0%{transform:translate(0,0) rotate(-3deg)} 25%{transform:translate(18px,-14px) rotate(3deg)} 50%{transform:translate(0,-4px) rotate(-2deg)} 75%{transform:translate(-14px,-10px) rotate(2deg)} 100%{transform:translate(0,0) rotate(-3deg)} }
+  @keyframes bounce  { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-22px)} }
+  @keyframes pulse   { 0%,100%{transform:scale(1)} 50%{transform:scale(1.18)} }
+  @keyframes spin    { from{transform:rotate(0)} to{transform:rotate(360deg)} }
+  @keyframes wobble  { 0%,100%{transform:rotate(-8deg)} 50%{transform:rotate(8deg)} }
+  @keyframes shake   { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+  @keyframes twinkle { 0%,100%{opacity:0.45;transform:scale(0.95)} 50%{opacity:1;transform:scale(1.08)} }
+  @keyframes rainbow { 0%{filter:hue-rotate(0deg)} 100%{filter:hue-rotate(360deg)} }
+  @keyframes dance   { 0%,100%{transform:translateY(0) rotate(-6deg)} 25%{transform:translateY(-10px) rotate(6deg)} 50%{transform:translateY(0) rotate(-6deg)} 75%{transform:translateY(-6px) rotate(6deg)} }
+  /* Slow celestial swivel: a quarter-turn one way, back to center, then a
+     quarter-turn the other way. Used by the moon. */
+  @keyframes swivel  { 0%,100%{transform:rotate(0)} 25%{transform:rotate(90deg)} 50%{transform:rotate(0)} 75%{transform:rotate(-90deg)} }
+
+  .target[data-anim="swim"]    { animation: swim    4s   ease-in-out infinite; }
+  .target[data-anim="float"]   { animation: float   3s   ease-in-out infinite; }
+  .target[data-anim="drift"]   { animation: drift   5s   ease-in-out infinite; }
+  .target[data-anim="fly"]     { animation: fly     6s   ease-in-out infinite; }
+  .target[data-anim="bounce"]  { animation: bounce  1.2s ease-in-out infinite; }
+  .target[data-anim="pulse"]   { animation: pulse   1.6s ease-in-out infinite; }
+  .target[data-anim="spin"]    { animation: spin    6s   linear      infinite; }
+  .target[data-anim="wobble"]  { animation: wobble  1.8s ease-in-out infinite; }
+  .target[data-anim="shake"]   { animation: shake   0.9s ease-in-out infinite; }
+  .target[data-anim="twinkle"] { animation: twinkle 1.8s ease-in-out infinite; }
+  .target[data-anim="rainbow"] { animation: rainbow 5s   linear      infinite; }
+  .target[data-anim="dance"]   { animation: dance   1.4s ease-in-out infinite; }
+  .target[data-anim="swivel"]  { animation: swivel  20s  ease-in-out infinite; }
+
+  /* Pause the per-target animation when the target fires so the glow + scale
+     "firing" effect reads clearly. Animation resumes when firing class is removed. */
+  .target.firing { animation-play-state: paused; }
+
+  /* Arrange-mode look */
+  body.arrange .target {
+    outline: 2px dashed rgba(255,255,255,0.55);
+    outline-offset: 2px;
+  }
+  body.arrange .target::after {
+    content: '✎';
+    position: absolute;
+    top: -10px; right: -10px;
+    width: 26px; height: 26px;
+    background: white; color: #222;
+    border-radius: 50%;
+    font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    pointer-events: none;
+  }
+
+  /* Ripple */
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    border: 3px solid white;
+    pointer-events: none;
+    animation: ripple 0.65s ease-out forwards;
+  }
+  @keyframes ripple {
+    0%   { transform: scale(0.5); opacity: 0.85; }
+    100% { transform: scale(2.6); opacity: 0; }
+  }
+
+  /* Sparkle particles */
+  .spark {
+    position: absolute;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: spark 0.7s ease-out forwards;
+  }
+  @keyframes spark {
+    0%   { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+    100% { opacity: 0; transform: translate(var(--dx),var(--dy)) scale(0); }
+  }
+
+  /* Top tool bar (arrange-mode actions; now lives at top, below #topBar) */
+  #toolBar {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 6px;
+    background: rgba(0,0,0,0.40);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    z-index: 100;
+    border-top: 1px solid rgba(255,255,255,0.05);
+  }
+  body.arrange #toolBar { display: flex; }
+
+  /* Notation strip (always visible, just below the top bars) */
+  #notationBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    background: rgba(0,0,0,0.35);
+    border-top: 1px solid rgba(255,255,255,0.05);
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    min-height: 30px;
+    z-index: 90;
+  }
+  .notation-text {
+    flex: 1;
+    font-family: 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 13px;
+    color: rgba(255,255,255,0.85);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 0;
+  }
+  .notation-text:empty::before {
+    content: 'No notation set — tap ✎ to add melody letters or tab';
+    color: rgba(255,255,255,0.35);
+    font-style: italic;
+  }
+  .notation-edit {
+    display: none !important;
+    min-width: 36px !important;
+    min-height: 32px !important;
+    padding: 4px 8px !important;
+    font-size: 14px !important;
+  }
+  body.arrange .notation-edit { display: inline-flex !important; }
+
+  /* Modal */
+  .modal {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 1000;
+    display: none;
+    align-items: center; justify-content: center;
+    padding: 20px;
+    touch-action: pan-y;
+  }
+  .modal.show { display: flex; }
+  .modal-content {
+    background: #1e1e2e;
+    border-radius: 16px;
+    padding: 18px;
+    width: 100%;
+    max-width: 460px;
+    max-height: 90vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid rgba(255,255,255,0.08);
+    touch-action: pan-y;
+  }
+  .modal h2 {
+    font-size: 17px;
+    margin-bottom: 14px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal .field { margin-bottom: 12px; }
+  .modal label {
+    display: block; font-size: 12px;
+    color: rgba(255,255,255,0.7);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .modal input, .modal select, .modal textarea {
+    width: 100%;
+    padding: 10px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px;
+    color: white;
+    font-size: 15px;
+    font-family: inherit;
+  }
+  .modal textarea {
+    min-height: 140px;
+    font-family: monospace;
+    font-size: 12px;
+    resize: vertical;
+  }
+  .modal .row { display: flex; gap: 8px; align-items: center; }
+  .modal .actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .modal .actions .btn { flex: 1; min-width: 80px; }
+
+  .color-grid, .emoji-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+    margin-top: 4px;
+  }
+  .anim-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 4px; }
+  .color-swatch, .emoji-pick, .anim-pick {
+    aspect-ratio: 1;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    background: rgba(255,255,255,0.06);
+    font-size: 18px;
+    min-height: 36px;
+  }
+  .anim-pick { font-size: 11px; aspect-ratio: auto; padding: 8px 4px; }
+  .color-swatch.selected, .emoji-pick.selected, .anim-pick.selected {
+    border-color: white;
+    transform: scale(1.08);
+  }
+
+  .type-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .type-pick {
+    padding: 10px 6px;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid transparent;
+    border-radius: 10px;
+    text-align: center;
+    font-size: 12px;
+    cursor: pointer;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .type-pick.selected { border-color: #4f8cff; background: rgba(79,140,255,0.22); }
+
+  .help-text { font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 4px; }
+
+  #banner {
+    position: absolute;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.75);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0;
+    transition: opacity 0.25s;
+    white-space: nowrap;
+  }
+  #banner.show { opacity: 1; }
+
+  /* Drum chain ("now playing" strip) — shows the queue of bars to be played
+     and a progress bar advancing across the bar that's currently playing. */
+  #drumChain {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 50;
+    max-width: 95%;
+    overflow-x: auto;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 6px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.1);
+    scrollbar-width: none;
+  }
+  #drumChain::-webkit-scrollbar { display: none; }
+  .chain-chip {
+    background: rgba(120,120,120,0.85);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.2);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 60px;
+    justify-content: center;
+  }
+  .chain-chip .chip-icon { font-size: 16px; line-height: 1; }
+  .chain-chip .chip-name { font-size: 11px; }
+  /* Color the chip by drum pattern so the chain visually mirrors the targets */
+  .chain-chip[data-pat="kickSnare"]       { background: rgba(220,38,38,0.85); }
+  .chain-chip[data-pat="doubleKickSnare"] { background: rgba(234,88,12,0.85); }
+  .chain-chip[data-pat="fourFloor"]       { background: rgba(234,179,8,0.88); color: #1f1500; }
+  .chain-chip[data-pat="shuffle"]         { background: rgba(22,163,74,0.85); }
+  .chain-chip[data-pat="roll"]            { background: rgba(59,130,246,0.88); }
+  .chain-chip[data-pat="crash"]           { background: rgba(168,85,247,0.88); }
+  .chain-chip.building { opacity: 0.75; }
+  .chain-chip.playing {
+    background: linear-gradient(90deg, #fbbf24, #ef4444) !important;
+    color: white !important;
+    opacity: 1 !important;
+    box-shadow: 0 0 18px rgba(250,200,0,0.55);
+    border-color: rgba(255,255,255,0.6);
+  }
+  .chain-counter {
+    color: rgba(255,255,255,0.9);
+    font-size: 12px;
+    font-weight: 800;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.15);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    align-self: center;
+  }
+  .chain-chip .progress {
+    position: absolute;
+    left: 0; bottom: 0;
+    height: 3px;
+    width: 0;
+    background: rgba(255,255,255,0.95);
+  }
+  .chain-chip.playing .progress {
+    animation: chip-progress var(--bar-duration, 2.4s) linear forwards;
+  }
+  @keyframes chip-progress {
+    from { width: 0; }
+    to   { width: 100%; }
+  }
+
+  #startScreen {
+    position: fixed; inset: 0;
+    background: linear-gradient(135deg, #1a1a2e, #0f0f1e);
+    z-index: 2000;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding: 28px 18px;
+  }
+  #startScreen .ss-inner {
+    max-width: 480px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+  }
+  #startScreen h1 { font-size: 28px; margin: 0; }
+  .ss-tagline {
+    font-size: 14px;
+    line-height: 1.55;
+    color: rgba(255,255,255,0.92);
+    margin: 4px 0 2px;
+  }
+  .ss-tagline .lead { color: #ffd93d; font-weight: 700; font-size: 16px; display: block; margin-bottom: 4px; }
+  .ss-tagline .sub  { color: rgba(255,255,255,0.78); font-size: 13px; }
+  .ss-tagline em    { color: rgba(255,255,255,0.65); font-style: italic; font-size: 12px; display: block; margin-top: 4px; }
+  #startScreen p { color: rgba(255,255,255,0.8); line-height: 1.5; font-size: 14px; margin: 0; }
+  #startScreen .btn { font-size: 18px; padding: 14px 36px; margin: 4px 0 6px; }
+  .ss-disclaimer {
+    background: rgba(255,193,7,0.08);
+    border: 1px solid rgba(255,193,7,0.3);
+    color: rgba(255,255,255,0.88);
+    font-size: 12px;
+    line-height: 1.55;
+    padding: 10px 14px;
+    border-radius: 10px;
+    text-align: left;
+    width: 100%;
+  }
+  .ss-disclaimer a { color: #ffd93d; }
+  .ss-section {
+    width: 100%;
+    text-align: left;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    padding: 12px 16px;
+  }
+  .ss-section h3 {
+    font-size: 13px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: rgba(255,255,255,0.65);
+  }
+  .ss-list {
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: rgba(255,255,255,0.88);
+  }
+  .ss-list li { margin-bottom: 5px; }
+  .ss-footer { font-size: 11px; color: rgba(255,255,255,0.45); margin-top: 6px; }
+
+  .example-list { display: flex; flex-direction: column; gap: 6px; }
+  .example-item {
+    padding: 12px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px;
+  }
+  .example-item .meta { flex: 1; }
+
+  @media (orientation: landscape) and (max-height: 500px) {
+    #topBar      { padding: 4px 8px; }
+    .btn         { min-height: 36px; padding: 5px 9px; font-size: 13px; }
+    .pill        { padding: 4px 8px; font-size: 11px; }
+    #toolBar     { padding: 4px 6px; }
+    #notationBar { padding: 2px 8px; min-height: 24px; }
+    .notation-text { font-size: 12px; }
+  }
+</style>
+</head>
+<body class="theme-studio">
+
+<div id="app">
+  <div id="branding">
+    <div class="brand-title">🎵 Music Palettes</div>
+    <div class="brand-tagline">Help us build music palettes — join us <span class="at">@</span> <a href="https://isatma.org" target="_blank" rel="noopener">isatma.org</a></div>
+  </div>
+  <div id="topBar">
+    <div class="top-left">
+      <button class="btn" id="modeBtn" title="Toggle Play / Arrange">▶ Play</button>
+      <span class="pill" id="instrumentPill">🎹 piano</span>
+      <span class="pill" id="octavePill">8va: 0</span>
+    </div>
+    <div class="top-right">
+      <button class="btn" id="volMinus" title="Volume down">🔊−</button>
+      <span class="pill readout" id="volPill" title="Current volume">−6 dB</span>
+      <button class="btn" id="volPlus"  title="Volume up">🔊+</button>
+      <button class="btn" id="revMinus" title="Reverb down">🌀−</button>
+      <span class="pill readout" id="revPill" title="Current reverb">20%</span>
+      <button class="btn" id="revPlus"  title="Reverb up">🌀+</button>
+      <button class="btn danger" id="panicBtn" title="All notes off">⏹ Off</button>
+    </div>
+  </div>
+
+  <div id="toolBar">
+    <button class="btn primary" id="addBtn">＋ Target</button>
+    <button class="btn" id="themeBtn">🎨 Theme</button>
+    <button class="btn" id="examplesBtn">📚 Examples</button>
+    <button class="btn" id="notationBtn">🎼 Notation</button>
+    <button class="btn" id="backingBtn">🎵 Backing</button>
+    <button class="btn" id="infoBtn">📝 Info</button>
+    <button class="btn" id="saveBtn">💾 Save</button>
+    <button class="btn" id="loadBtn">📂 Load</button>
+    <button class="btn danger" id="clearBtn">🗑 Clear</button>
+  </div>
+
+  <div id="stage">
+    <div class="scenery" id="scenery"></div>
+    <div id="notationWatermark"></div>
+    <div id="targets"></div>
+    <div id="banner"></div>
+    <div id="drumChain"></div>
+  </div>
+</div>
+
+<div id="startScreen">
+  <div class="ss-inner">
+    <h1>🎵 Music Palettes</h1>
+
+    <div class="ss-tagline">
+      <span class="lead">Build, share, and create new worlds of music</span>
+      <span class="sub">with new assistive-technology software — free and open source.</span>
+      <em>Versions for children and versions for electronic musicians.</em>
+    </div>
+
+    <div class="ss-disclaimer">
+      <strong>As-is, for educational and experimental use only.</strong>
+      Provided with no warranties of any kind. By pressing <b>Start</b>, you accept the
+      software as-is. Part of the experimental music project at
+      <a href="https://isatma.org" target="_blank" rel="noopener">isatma.org</a>.
+    </div>
+
+    <p>
+      This page is built for <strong>hands-free music-making</strong>. Hover your pointer —
+      or your iPhone's head-tracking pointer, eye tracker, or Switch Control — over the
+      colored targets to play. We're actively experimenting to optimize the experience
+      on iPhone and welcome your feedback.
+    </p>
+
+    <button class="btn primary" id="startBtn">Start</button>
+
+    <div class="ss-section">
+      <h3>Quick start</h3>
+      <ol class="ss-list">
+        <li>Tap <b>Start</b> above to enable audio.</li>
+        <li>Open <b>📚 Examples</b> in the bottom toolbar and load <i>C Major Scale</i>.</li>
+        <li>Tap <b>▶ Play</b> in the upper-left to switch into Play mode.</li>
+        <li>Slowly slide your finger (or pointer) across the colored circles — each one plays as the pointer enters it.</li>
+        <li>Try the <i>La-La Choir (Voice)</i> example next to hear the singing voice.</li>
+      </ol>
+    </div>
+
+    <div class="ss-section">
+      <h3>What you can do</h3>
+      <ul class="ss-list">
+        <li><b>Play hands-free</b> with pointer hover, finger-slide, or multi-touch chords.</li>
+        <li><b>10 sounds</b>: piano, bells, pad, flute, strings, violin, voice (la-la-la), marimba, organ, plucked.</li>
+        <li><b>6 target types</b>: single note / chord, instrument-switch, reverb, volume, octave-shift, theme-switch.</li>
+        <li><b>4 themes</b>: studio, ocean, sunset, night sky — each with its own scenery.</li>
+        <li><b>Arrange mode</b> to build your own palette (drag, resize, recolor, add emoji and animations); <b>Play mode</b> to perform without accidental edits.</li>
+        <li><b>Save</b> as a readable <code>.txt</code> file on your device; <b>load</b> it back later, or pick from <b>built-in examples</b>.</li>
+        <li>Live <b>volume and reverb readouts</b> in the top bar; one-tap <b>All Notes Off</b>.</li>
+        <li><b>Safe by design:</b> no accounts, no backend, no tracking, no advertising. Your palette stays on your own device. Share with friends only by sending the .txt file you saved.</li>
+      </ul>
+    </div>
+
+    <div class="ss-footer">
+      Experimental — feedback welcome.<br>
+      <a href="https://isatma.org" target="_blank" rel="noopener" style="color:rgba(255,255,255,0.6)">isatma.org</a>
+    </div>
+  </div>
+</div>
+
+<!-- Edit target modal -->
+<div class="modal" id="editModal">
+  <div class="modal-content">
+    <h2>Edit Target <button class="btn" id="closeEdit">✕</button></h2>
+
+    <div class="field">
+      <label>Type</label>
+      <div class="type-picker" id="typePicker"></div>
+    </div>
+
+    <div class="field" id="notesField">
+      <label>Notes (comma separated; multiple = chord)</label>
+      <input type="text" id="notesInput" placeholder="C4, E4, G4">
+      <div class="help-text">Examples: <code>C4</code> · <code>C4, E4, G4</code> · <code>D#5</code> · <code>Bb3</code></div>
+    </div>
+
+    <div class="field" id="instrumentField" style="display:none">
+      <label>Instrument</label>
+      <select id="instrumentInput"></select>
+    </div>
+
+    <div class="field" id="effectField" style="display:none">
+      <label>Reverb amount (0 = dry, 1 = wet)</label>
+      <input type="number" id="effectInput" step="0.1" min="0" max="1" value="0.5">
+    </div>
+
+    <div class="field" id="volumeField" style="display:none">
+      <label>Volume (dB)</label>
+      <input type="number" id="volumeInput" step="2" min="-40" max="6" value="-6">
+    </div>
+
+    <div class="field" id="octaveField" style="display:none">
+      <label>Octave shift</label>
+      <select id="octaveInput">
+        <option value="-2">−2</option>
+        <option value="-1">−1</option>
+        <option value="0">0</option>
+        <option value="1">+1</option>
+        <option value="2">+2</option>
+      </select>
+    </div>
+
+    <div class="field" id="themeField" style="display:none">
+      <label>Switch to theme</label>
+      <select id="themeInput">
+        <option value="studio">Studio</option>
+        <option value="ocean">Ocean</option>
+        <option value="sunset">Sunset</option>
+        <option value="night">Night sky</option>
+      </select>
+    </div>
+
+    <div class="field" id="drumField" style="display:none">
+      <label>Drum bar pattern (1 bar = 4 beats)</label>
+      <select id="drumPatternInput">
+        <option value="kickSnare">🥁 Kick + Snare</option>
+        <option value="doubleKickSnare">🥁 Double Kick + Snare</option>
+        <option value="fourFloor">🦶 Four on Floor + Clap</option>
+        <option value="shuffle">🎷 Shuffle Hi-hat</option>
+        <option value="roll">🥁 Drum Roll</option>
+        <option value="crash">💥 Cymbal Crash</option>
+      </select>
+      <label style="margin-top:8px">Bars added per hover</label>
+      <div class="row">
+        <button class="btn" type="button" id="drumMeasMinus">−</button>
+        <span id="drumMeasLabel" style="flex:1;text-align:center;font-size:18px;font-weight:800">1</span>
+        <button class="btn" type="button" id="drumMeasPlus">＋</button>
+      </div>
+      <div class="help-text">Each hover appends this many bars of the pattern to the drum chain at the bottom of the stage. The chain plays bar by bar in perfect time — keep hovering to keep it going, or finish with a Cymbal Crash. Latency-free.</div>
+    </div>
+
+    <div class="field" id="backingField" style="display:none">
+      <label>What this jukebox target does</label>
+      <select id="backingActionInput">
+        <option value="start">▶ Start a chord progression</option>
+        <option value="stop">⏹ Stop the backing track</option>
+      </select>
+      <label style="margin-top:8px">Chord progression (for Start targets)</label>
+      <select id="backingProgressionInput"></select>
+      <label style="margin-top:8px">Backing instrument (optional override)</label>
+      <select id="backingInstrumentTargetInput">
+        <option value="">— use current —</option>
+        <option value="pad">Pad</option>
+        <option value="strings">Strings</option>
+        <option value="organ">Organ</option>
+        <option value="piano">Piano</option>
+        <option value="bells">Bells</option>
+      </select>
+      <label style="margin-top:8px">Tempo override (BPM, blank = current)</label>
+      <input type="number" id="backingBpmInput" min="40" max="200" placeholder="e.g. 100">
+      <div class="help-text">Hover over a Start target to begin the progression. Hover over a Stop target — or the red Mute target, or the Off button — to silence it.</div>
+    </div>
+
+    <div class="field" id="rewardField" style="display:none">
+      <label>Reward reaction (visual celebration on hover)</label>
+      <select id="reactionInput">
+        <option value="applause">👏 Applause (crowd cheer)</option>
+        <option value="sparkles">✨ Sparkles burst</option>
+        <option value="confetti">🎉 Confetti rain</option>
+        <option value="fireworks">🎆 Fireworks</option>
+        <option value="rainbow">🌈 Rainbow rings</option>
+        <option value="speech">💬 Speech bubble</option>
+      </select>
+      <label style="margin-top:8px">Speech text (only for "speech" reaction)</label>
+      <input type="text" id="speechInput" placeholder="Yay!" maxlength="32">
+      <div class="help-text">Reward targets also play any notes you set above — leave Notes empty for a silent celebration.</div>
+    </div>
+
+    <div class="field">
+      <label>Label (shown on target)</label>
+      <input type="text" id="labelInput" placeholder="C4">
+    </div>
+
+    <div class="field">
+      <label>Color</label>
+      <div class="color-grid" id="colorGrid"></div>
+    </div>
+
+    <div class="field">
+      <label>Emoji</label>
+      <div class="emoji-grid" id="emojiGrid"></div>
+    </div>
+
+    <div class="field">
+      <label>Size</label>
+      <div class="row">
+        <button class="btn" id="sizeMinus">−</button>
+        <span id="sizeLabel" style="flex:1;text-align:center;font-size:18px;font-weight:700">80</span>
+        <button class="btn" id="sizePlus">＋</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Animation</label>
+      <div class="anim-grid" id="animGrid"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn danger" id="deleteBtn">Delete</button>
+      <button class="btn primary" id="saveTargetBtn">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- IO modal (save / load / share) -->
+<div class="modal" id="ioModal">
+  <div class="modal-content">
+    <h2 id="ioTitle">Save <button class="btn" id="closeIo">✕</button></h2>
+    <div class="field">
+      <label id="ioLabel">Palette JSON</label>
+      <textarea id="ioText" spellcheck="false" autocomplete="off"></textarea>
+      <div class="help-text" id="ioHelp"></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="ioCopy">Copy</button>
+      <button class="btn" id="ioDownload" style="display:none">Download .txt</button>
+      <button class="btn primary" id="ioApply" style="display:none">Load</button>
+    </div>
+  </div>
+</div>
+
+<!-- Theme picker -->
+<div class="modal" id="themeModal">
+  <div class="modal-content">
+    <h2>Choose Theme <button class="btn" id="closeTheme">✕</button></h2>
+    <div class="type-picker" id="themeList"></div>
+  </div>
+</div>
+
+<!-- Examples -->
+<div class="modal" id="examplesModal">
+  <div class="modal-content">
+    <h2>Example Palettes <button class="btn" id="closeExamples">✕</button></h2>
+    <div class="example-list" id="examplesList"></div>
+  </div>
+</div>
+
+<!-- Palette info / attribution modal -->
+<div class="modal" id="infoModal">
+  <div class="modal-content">
+    <h2>Palette Info <button class="btn" id="closeInfo">✕</button></h2>
+    <div class="field">
+      <label>Palette name</label>
+      <input type="text" id="paletteNameInput" placeholder="Untitled palette" maxlength="60">
+    </div>
+    <div class="field">
+      <label>Your name (contributor)</label>
+      <input type="text" id="paletteContributorInput" placeholder="e.g. Jay Smith" maxlength="60">
+    </div>
+    <div class="field">
+      <label>Country (where you're from)</label>
+      <input type="text" id="paletteCountryInput" placeholder="e.g. Tahiti" maxlength="60">
+    </div>
+    <div class="help-text">When someone loads this palette, a thank-you banner will appear: "Thank you [your name] from [country] for this music palette." Leave blank to skip.</div>
+    <div class="actions">
+      <button class="btn primary" id="saveInfoBtn">Save Info</button>
+    </div>
+  </div>
+</div>
+
+<!-- Backing track modal -->
+<div class="modal" id="backingModal">
+  <div class="modal-content">
+    <h2>Backing Track <button class="btn" id="closeBacking">✕</button></h2>
+    <div class="field">
+      <label>Chord progression</label>
+      <div class="type-picker" id="progressionList"></div>
+    </div>
+    <div class="field">
+      <label>Backing instrument</label>
+      <select id="backingInstrument">
+        <option value="pad">Pad (warm sustained)</option>
+        <option value="strings">Strings</option>
+        <option value="organ">Organ</option>
+        <option value="piano">Piano</option>
+        <option value="bells">Bells</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Tempo (beats per minute)</label>
+      <div class="row">
+        <button class="btn" id="bpmMinus">−</button>
+        <span id="bpmLabel" style="flex:1;text-align:center;font-size:20px;font-weight:800">90 BPM</span>
+        <button class="btn" id="bpmPlus">＋</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Backing volume</label>
+      <div class="row">
+        <button class="btn" id="backVolMinus">🔊−</button>
+        <span id="backVolLabel" style="flex:1;text-align:center;font-size:18px;font-weight:700">−16 dB</span>
+        <button class="btn" id="backVolPlus">🔊+</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Loops before auto-stop</label>
+      <div class="row">
+        <button class="btn" id="loopsMinus">−</button>
+        <span id="loopsLabel" style="flex:1;text-align:center;font-size:18px;font-weight:700">3</span>
+        <button class="btn" id="loopsPlus">＋</button>
+      </div>
+    </div>
+    <div class="help-text">The backing track auto-stops after this many full passes through the chord progression. Default is 3 — keeps things from looping forever without you noticing.</div>
+    <div class="actions">
+      <button class="btn danger" id="backingStop">⏹ Stop</button>
+      <button class="btn primary" id="backingPlay">▶ Play</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<script>
+"use strict";
+
+// ============== DEFAULTS ==============
+function makePanicTarget(overrides = {}) {
+  return Object.assign({
+    id: 'panic_' + Math.random().toString(36).slice(2, 7),
+    type: 'panic',
+    // Upper-left so it doesn't overlap the reward/moon at upper-right
+    x: 0.06, y: 0.10,
+    size: 56,
+    color: '#dc2626',
+    label: 'OFF',
+    emoji: '🔇',
+    anim: 'none',
+    notes: ['C4'],
+    instrument: 'piano',
+    effect: 0.5,
+    volume: -6,
+    octave: 1,
+    themeName: 'ocean'
+  }, overrides);
+}
+
+const DEFAULT_PALETTE = {
+  name: 'New Palette',
+  theme: 'studio',
+  notation: '',
+  contributor: '',     // optional name of the person who built this palette
+  country: '',         // optional country of origin
+  settings: { instrument: 'piano', volume: -6, reverb: 0.2, octaveShift: 0 },
+  targets: [makePanicTarget()]
+};
+
+let palette = JSON.parse(JSON.stringify(DEFAULT_PALETTE));
+let mode = 'arrange';      // 'play' | 'arrange'  (start in arrange so new users see the toolbar)
+let editingId = null;
+let dragState = null;
+let hashSaveTimer = null;
+
+// ============== AUDIO ==============
+let audioReady = false;
+let synths = {};
+let reverb = null;
+let masterVol = null;
+let currentInstrument = 'piano';
+
+const INSTRUMENTS = ['piano','bells','pad','flute','strings','violin','voice','choir','marimba','organ','plucked'];
+
+// Returns { synth, output } -- synth is what we call triggerAttackRelease on,
+// output is the final audio node that should be connected to the reverb bus.
+function buildInstrument(name) {
+  switch (name) {
+    case 'piano': {
+      const s = new Tone.PolySynth(Tone.Synth, { oscillator:{type:'triangle'}, envelope:{attack:0.005,decay:0.3,sustain:0.2,release:1} });
+      return { synth: s, output: s };
+    }
+    case 'bells': {
+      const s = new Tone.PolySynth(Tone.FMSynth, { harmonicity:3.01, modulationIndex:14, envelope:{attack:0.002,decay:1.5,sustain:0,release:1.5}, modulation:{type:'square'}, modulationEnvelope:{attack:0.002,decay:0.2,sustain:0,release:0.2} });
+      return { synth: s, output: s };
+    }
+    case 'pad': {
+      const s = new Tone.PolySynth(Tone.Synth, { oscillator:{type:'sawtooth'}, envelope:{attack:0.8,decay:0.5,sustain:0.6,release:2} });
+      return { synth: s, output: s };
+    }
+    case 'flute': {
+      const s = new Tone.PolySynth(Tone.Synth, { oscillator:{type:'sine'}, envelope:{attack:0.1,decay:0.2,sustain:0.7,release:0.5} });
+      const vib = new Tone.Vibrato({ frequency: 4.5, depth: 0.02 });
+      s.connect(vib);
+      return { synth: s, output: vib };
+    }
+    case 'strings': {
+      const s = new Tone.PolySynth(Tone.AMSynth, { harmonicity:1.5, envelope:{attack:0.3,decay:0.3,sustain:0.8,release:1.2} });
+      return { synth: s, output: s };
+    }
+    case 'violin': {
+      // Sustained bowed-string feel: AM + slight saw, soft attack, vibrato.
+      const s = new Tone.PolySynth(Tone.AMSynth, {
+        harmonicity: 1.501,
+        oscillator: { type: 'sawtooth' },
+        modulation: { type: 'sine' },
+        envelope: { attack: 0.18, decay: 0.2, sustain: 0.85, release: 0.5 },
+        modulationEnvelope: { attack: 0.35, decay: 0.2, sustain: 0.6, release: 0.4 },
+        volume: -6
+      });
+      const vib = new Tone.Vibrato({ frequency: 6, depth: 0.06 });
+      s.connect(vib);
+      return { synth: s, output: vib };
+    }
+    case 'voice': {
+      // "Lady singing la-la-la" -- a sawtooth source filtered through three
+      // formant bandpasses (≈ 'ah' vowel: F1 750Hz, F2 1150Hz, F3 2900Hz),
+      // mixed in parallel and given a 5.5Hz vibrato.
+      const s = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: 'sawtooth' },
+        envelope: { attack: 0.09, decay: 0.15, sustain: 0.85, release: 0.5 },
+        volume: -10
+      });
+      const f1 = new Tone.Filter({ type: 'bandpass', frequency: 750,  Q: 5 });
+      const f2 = new Tone.Filter({ type: 'bandpass', frequency: 1150, Q: 7 });
+      const f3 = new Tone.Filter({ type: 'bandpass', frequency: 2900, Q: 7 });
+      const mix = new Tone.Gain(0.85);
+      s.connect(f1); s.connect(f2); s.connect(f3);
+      f1.connect(mix); f2.connect(mix); f3.connect(mix);
+      const vib = new Tone.Vibrato({ frequency: 5.5, depth: 0.04 });
+      mix.connect(vib);
+      return { synth: s, output: vib };
+    }
+    case 'choir': {
+      // Children's choir -- three detuned sawtooth voices stacked, brighter
+      // formants than the adult voice (kids have shorter vocal tracts so
+      // their formant frequencies sit higher), gentle vibrato.
+      const s = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: 'fatsawtooth', count: 3, spread: 30 },
+        envelope: { attack: 0.14, decay: 0.18, sustain: 0.82, release: 0.7 },
+        volume: -12
+      });
+      const f1 = new Tone.Filter({ type: 'bandpass', frequency: 950,  Q: 5 });
+      const f2 = new Tone.Filter({ type: 'bandpass', frequency: 1500, Q: 6 });
+      const f3 = new Tone.Filter({ type: 'bandpass', frequency: 3200, Q: 7 });
+      const mix = new Tone.Gain(0.85);
+      s.connect(f1); s.connect(f2); s.connect(f3);
+      f1.connect(mix); f2.connect(mix); f3.connect(mix);
+      const vib = new Tone.Vibrato({ frequency: 6, depth: 0.05 });
+      mix.connect(vib);
+      return { synth: s, output: vib };
+    }
+    case 'marimba': {
+      const s = new Tone.PolySynth(Tone.Synth, { oscillator:{type:'sine'}, envelope:{attack:0.001,decay:0.4,sustain:0.01,release:0.3} });
+      return { synth: s, output: s };
+    }
+    case 'organ': {
+      const s = new Tone.PolySynth(Tone.Synth, { oscillator:{type:'square'}, envelope:{attack:0.01,decay:0.1,sustain:0.9,release:0.3} });
+      return { synth: s, output: s };
+    }
+    case 'plucked': {
+      const s = new Tone.PolySynth(Tone.Synth, { oscillator:{type:'triangle'}, envelope:{attack:0.001,decay:0.15,sustain:0.0,release:0.4} });
+      return { synth: s, output: s };
+    }
+    default: {
+      const s = new Tone.PolySynth(Tone.Synth);
+      return { synth: s, output: s };
+    }
+  }
+}
+
+async function ensureAudio() {
+  if (audioReady) return;
+  try {
+    await Tone.start();
+    masterVol = new Tone.Volume(palette.settings.volume).toDestination();
+    reverb = new Tone.Reverb({ decay: 3, wet: palette.settings.reverb });
+    if (reverb.generate) { try { await reverb.generate(); } catch(e){} }
+    reverb.connect(masterVol);
+    for (const name of INSTRUMENTS) {
+      const built = buildInstrument(name);
+      synths[name] = built.synth;
+      built.output.connect(reverb);
+    }
+    currentInstrument = palette.settings.instrument || 'piano';
+    setupDrumKit();
+    Tone.Transport.bpm.value = backingState.bpm || 100;
+    audioReady = true;
+  } catch (e) {
+    console.error('Audio init failed', e);
+  }
+}
+
+// ============== DRUM KIT ==============
+let drumKick, drumSnare, drumClap, drumHat, drumCrash, applauseNoise, drumReverb;
+
+function setupDrumKit() {
+  // Dedicated drum reverb at modest wet — gives the kit some room sound
+  // without muddying the kick. 22% wet feels like a small live room.
+  drumReverb = new Tone.Reverb({ decay: 1.8, wet: 0.22, preDelay: 0.02 });
+  if (drumReverb.generate) drumReverb.generate().catch(() => {});
+  drumReverb.connect(masterVol);
+  const drumBus = new Tone.Gain(1).connect(drumReverb);
+
+  drumKick  = new Tone.MembraneSynth({
+    pitchDecay: 0.05, octaves: 6,
+    envelope: { attack: 0.001, decay: 0.45, sustain: 0.01, release: 0.4 },
+    volume: -2
+  }).connect(drumBus);
+
+  drumSnare = new Tone.NoiseSynth({
+    noise: { type: 'white' },
+    envelope: { attack: 0.001, decay: 0.18, sustain: 0 },
+    volume: -10
+  }).connect(drumBus);
+
+  drumClap  = new Tone.NoiseSynth({
+    noise: { type: 'pink' },
+    envelope: { attack: 0.001, decay: 0.13, sustain: 0 },
+    volume: -8
+  }).connect(drumBus);
+
+  drumHat   = new Tone.NoiseSynth({
+    noise: { type: 'white' },
+    envelope: { attack: 0.001, decay: 0.05, sustain: 0 },
+    volume: -18
+  }).connect(drumBus);
+
+  drumCrash = new Tone.MetalSynth({
+    frequency: 200,
+    envelope: { attack: 0.001, decay: 1.6, release: 0.5 },
+    harmonicity: 5.1, modulationIndex: 32,
+    resonance: 4000, octaves: 1.5,
+    volume: -14
+  }).connect(drumBus);
+
+  // Applause noise -- many rapid pink-noise bursts simulate a crowd.
+  applauseNoise = new Tone.NoiseSynth({
+    noise: { type: 'pink' },
+    envelope: { attack: 0.001, decay: 0.04, sustain: 0 },
+    volume: -8
+  }).connect(drumBus);
+}
+
+// ===== Drum bar patterns =====
+// Each pattern is a complete one-bar (4-beat) phrase. Its schedule(time)
+// function lays out every hit inside that bar starting at the given Transport
+// time. This avoids per-click latency: the user composes by adding bars to a
+// chain, and the audio engine plays the chain bar-by-bar with perfect timing.
+const DRUM_PATTERNS = {
+  kickSnare: {
+    name: 'Kick + Snare',
+    icon: '🥁',
+    color: '#dc2626',  // red
+    schedule: (time) => {
+      drumKick.triggerAttackRelease('C2', '8n', time);
+      drumKick.triggerAttackRelease('C2', '8n', time + Tone.Time('2n').toSeconds());
+      drumSnare.triggerAttackRelease('16n', time + Tone.Time('4n').toSeconds());
+      drumSnare.triggerAttackRelease('16n', time + Tone.Time('2n+4n').toSeconds());
+      const q = Tone.Time('4n').toSeconds();
+      for (let i = 0; i < 8; i++) drumHat.triggerAttackRelease('32n', time + i * q/2, 0.4);
+    }
+  },
+  doubleKickSnare: {
+    name: 'Double Kick',
+    icon: '🥁',
+    color: '#ea580c',  // orange
+    schedule: (time) => {
+      const t8 = Tone.Time('8n').toSeconds();
+      drumKick.triggerAttackRelease('C2', '16n', time);
+      drumKick.triggerAttackRelease('C2', '16n', time + t8);
+      drumKick.triggerAttackRelease('C2', '16n', time + Tone.Time('2n').toSeconds());
+      drumKick.triggerAttackRelease('C2', '16n', time + Tone.Time('2n').toSeconds() + t8);
+      drumSnare.triggerAttackRelease('16n', time + Tone.Time('4n').toSeconds());
+      drumSnare.triggerAttackRelease('16n', time + Tone.Time('2n+4n').toSeconds());
+    }
+  },
+  fourFloor: {
+    name: '4-Floor + Clap',
+    icon: '🦶',
+    color: '#eab308',  // yellow
+    schedule: (time) => {
+      const q = Tone.Time('4n').toSeconds();
+      for (let b = 0; b < 4; b++) drumKick.triggerAttackRelease('C2', '8n', time + b * q);
+      drumClap.triggerAttackRelease('16n', time + q);
+      drumClap.triggerAttackRelease('16n', time + 3 * q);
+    }
+  },
+  shuffle: {
+    name: 'Shuffle Hat',
+    icon: '🎷',
+    color: '#16a34a',  // green
+    schedule: (time) => {
+      const q = Tone.Time('4n').toSeconds();
+      for (let b = 0; b < 4; b++) {
+        drumHat.triggerAttackRelease('32n', time + b * q,           0.8);
+        drumHat.triggerAttackRelease('32n', time + b * q + q * 0.66, 0.55);
+      }
+      drumKick.triggerAttackRelease('C2', '8n', time);
+      drumKick.triggerAttackRelease('C2', '8n', time + Tone.Time('2n').toSeconds());
+      drumSnare.triggerAttackRelease('16n', time + q);
+      drumSnare.triggerAttackRelease('16n', time + 3 * q);
+    }
+  },
+  roll: {
+    name: 'Drum Roll',
+    icon: '🥁',
+    color: '#3b82f6',  // blue
+    schedule: (time) => {
+      const step = Tone.Time('32n').toSeconds();
+      for (let i = 0; i < 32; i++) {
+        const v = 0.35 + 0.65 * (i / 31);
+        drumSnare.triggerAttackRelease('64n', time + i * step, v);
+      }
+    }
+  },
+  crash: {
+    name: 'Crash (ends)',
+    icon: '💥',
+    color: '#a855f7',  // purple
+    schedule: (time) => {
+      drumCrash.triggerAttackRelease('C5', '2n', time);
+      drumKick.triggerAttackRelease('C2', '8n', time);
+    }
+  }
+};
+
+// ===== Drum chain (build-then-play) =====
+// The chain has two phases:
+//   1. 'building'  — clicking drum targets silently appends chips to the chain
+//                    (no audio plays).  Latency-free because we don't even try.
+//   2. 'playing'   — all queued bars are pre-scheduled in one shot at exact
+//                    AudioContext times.  The chain visually steps through.
+// Auto-play fires when the chain reaches MAX_DRUM_CHAIN_BARS, or when the
+// user adds a Crash pattern (natural song ending).
+const MAX_DRUM_CHAIN_BARS = 12;
+
+const drumChain = {
+  queue: [],
+  index: -1,             // index of bar currently playing (-1 in build phase)
+  mode: 'idle',          // 'idle' | 'building' | 'playing'
+  barDuration: 2.4,
+  endTimer: null
+};
+
+function ensureTransportRunning() {
+  if (Tone.Transport.state !== 'started') {
+    Tone.Transport.bpm.value = backingState.bpm || 100;
+    Tone.Transport.start();
+  }
+}
+
+async function queueDrumPattern(patternId, bars) {
+  await ensureAudio();
+  if (!DRUM_PATTERNS[patternId]) return;
+
+  // Block adding while a previous chain is still playing
+  if (drumChain.mode === 'playing') {
+    showBanner('Wait for the song to finish, then build again');
+    return;
+  }
+
+  drumChain.mode = 'building';
+  const remaining = MAX_DRUM_CHAIN_BARS - drumChain.queue.length;
+  if (remaining <= 0) {
+    showBanner(`Chain full (${MAX_DRUM_CHAIN_BARS} bars) — let it play`);
+    return;
+  }
+  const toAdd = Math.min(Math.max(1, bars || 1), remaining);
+  for (let i = 0; i < toAdd; i++) drumChain.queue.push(patternId);
+  renderDrumChain();
+
+  // Auto-play if (a) the chain just hit its max length, or (b) we just queued
+  // a Crash (natural song ending).
+  if (drumChain.queue.length >= MAX_DRUM_CHAIN_BARS || patternId === 'crash') {
+    playDrumChain();
+  }
+}
+
+function playDrumChain() {
+  if (drumChain.queue.length === 0) return;
+  if (drumChain.mode === 'playing')   return;
+  ensureTransportRunning();
+  drumChain.barDuration = Tone.Time('1m').toSeconds();
+  drumChain.mode = 'playing';
+  drumChain.index = -1;
+
+  // Compute the AudioContext-absolute start time. If backing is running, line
+  // up with its next bar boundary. Otherwise leave a tiny pad so the very
+  // first hit isn't fighting for scheduler resources.
+  const now = Tone.now();
+  let startSec = now + 0.12;
+  if (backingState.isPlaying) {
+    const ns = Tone.Transport.nextSubdivision('1m');
+    if (typeof ns === 'number' && ns > startSec) startSec = ns;
+  }
+
+  const queueSnapshot = drumChain.queue.slice();
+  queueSnapshot.forEach((patternId, i) => {
+    const pattern = DRUM_PATTERNS[patternId];
+    if (!pattern) return;
+    const barStart = startSec + i * drumChain.barDuration;
+    // Schedule the audio hits at absolute AudioContext times
+    pattern.schedule(barStart);
+    // Schedule the UI flip "this chip is now playing" at the bar boundary
+    Tone.Draw.schedule(() => {
+      drumChain.index = i;
+      renderDrumChain();
+    }, barStart);
+  });
+
+  // Cleanup after the last bar finishes
+  const endSec = startSec + queueSnapshot.length * drumChain.barDuration + 0.4;
+  Tone.Draw.schedule(() => stopDrumChain(), endSec);
+}
+
+function stopDrumChain() {
+  if (drumChain.endTimer) { clearTimeout(drumChain.endTimer); drumChain.endTimer = null; }
+  drumChain.queue = [];
+  drumChain.index = -1;
+  drumChain.mode = 'idle';
+  renderDrumChain();
+}
+
+function renderDrumChain() {
+  const el = document.getElementById('drumChain');
+  if (!el) return;
+
+  if (drumChain.queue.length === 0 || drumChain.mode === 'idle') {
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+  el.style.display = 'flex';
+  el.style.setProperty('--bar-duration', `${drumChain.barDuration}s`);
+  el.innerHTML = '';
+
+  if (drumChain.mode === 'building') {
+    // Show every queued chip; user is still composing
+    drumChain.queue.forEach((patternId) => {
+      const pattern = DRUM_PATTERNS[patternId];
+      if (!pattern) return;
+      const chip = document.createElement('div');
+      chip.className = 'chain-chip building';
+      chip.dataset.pat = patternId;
+      chip.innerHTML =
+        `<span class="chip-icon">${pattern.icon}</span>` +
+        `<span class="chip-name">${escapeHtml(pattern.name)}</span>`;
+      el.appendChild(chip);
+    });
+    // Live counter (e.g. "5 / 12") to make progress obvious
+    const counter = document.createElement('div');
+    counter.className = 'chain-counter';
+    counter.textContent = `${drumChain.queue.length} / ${MAX_DRUM_CHAIN_BARS}`;
+    el.appendChild(counter);
+  } else if (drumChain.mode === 'playing') {
+    // Show remaining chips from the currently-playing one onward
+    const start = Math.max(0, drumChain.index);
+    drumChain.queue.slice(start).forEach((patternId, i) => {
+      const pattern = DRUM_PATTERNS[patternId];
+      if (!pattern) return;
+      const chip = document.createElement('div');
+      chip.className = 'chain-chip' + (i === 0 ? ' playing' : '');
+      chip.dataset.pat = patternId;
+      chip.innerHTML =
+        `<span class="chip-icon">${pattern.icon}</span>` +
+        `<span class="chip-name">${escapeHtml(pattern.name)}</span>` +
+        `<div class="progress"></div>`;
+      el.appendChild(chip);
+    });
+  }
+}
+
+async function fireDrum(target) {
+  // Each hover queues `drumMeasures` bars of the chosen pattern.
+  await queueDrumPattern(target.drumPattern, target.drumMeasures || 1);
+}
+
+function playApplause(opts) {
+  opts = opts || {};
+  if (!applauseNoise) return;
+  const duration = opts.duration || 1.4;
+  const claps    = opts.claps    || 32;
+  const now = Tone.now();
+  for (let i = 0; i < claps; i++) {
+    const t = now + Math.random() * duration;
+    applauseNoise.triggerAttackRelease('32n', t, 0.5 + Math.random() * 0.5);
+  }
+}
+
+function playNotes(notes, dur = '8n') {
+  if (!audioReady) return;
+  const shift = palette.settings.octaveShift || 0;
+  const shifted = notes.map(n => shiftNote(n, shift));
+  try {
+    const s = synths[currentInstrument];
+    if (s) s.triggerAttackRelease(shifted, dur);
+  } catch (e) { console.warn('play error', e); }
+}
+
+function shiftNote(note, shift) {
+  if (!shift) return note;
+  const m = String(note).match(/^([A-Ga-g][#b]?)(-?\d)$/);
+  if (!m) return note;
+  return m[1].toUpperCase() + (parseInt(m[2],10) + shift);
+}
+
+function setInstrument(name) {
+  if (!INSTRUMENTS.includes(name)) return;
+  currentInstrument = name;
+  palette.settings.instrument = name;
+  document.getElementById('instrumentPill').textContent = `🎹 ${name}`;
+  scheduleSave();
+}
+function setVolume(db) {
+  db = Math.max(-40, Math.min(6, db));
+  palette.settings.volume = db;
+  if (masterVol) masterVol.volume.rampTo(db, 0.05);
+  updateVolReadout();
+  showBanner(`Volume ${db} dB`);
+  scheduleSave();
+}
+function setReverb(amt) {
+  amt = Math.round(Math.max(0, Math.min(1, amt)) * 10) / 10;
+  palette.settings.reverb = amt;
+  if (reverb) reverb.wet.rampTo(amt, 0.1);
+  updateRevReadout();
+  showBanner(`Reverb ${Math.round(amt*100)}%`);
+  scheduleSave();
+}
+function updateVolReadout() {
+  const v = palette.settings.volume;
+  const el = document.getElementById('volPill');
+  if (el) el.textContent = `${v > 0 ? '+' : ''}${v} dB`;
+}
+function updateRevReadout() {
+  const r = palette.settings.reverb;
+  const el = document.getElementById('revPill');
+  if (el) el.textContent = `${Math.round(r*100)}%`;
+}
+function setOctaveShift(s) {
+  s = Math.max(-3, Math.min(3, s|0));
+  palette.settings.octaveShift = s;
+  document.getElementById('octavePill').textContent = `8va: ${s>0?'+':''}${s}`;
+  showBanner(`Octave ${s>0?'+':''}${s}`);
+  scheduleSave();
+}
+function setTheme(name) {
+  if (!['studio','ocean','sunset','night'].includes(name)) return;
+  palette.theme = name;
+  document.body.className = `theme-${name}` + (mode === 'arrange' ? ' arrange' : '');
+  renderScenery();
+  scheduleSave();
+}
+function allNotesOff() {
+  for (const s of Object.values(synths)) {
+    try { s.releaseAll && s.releaseAll(); } catch(e) {}
+  }
+  stopBacking();
+  try { stopDrumChain(); } catch(e) {}
+  showBanner('All notes off');
+}
+
+// ============== BACKING TRACKS ==============
+const PROGRESSIONS = [
+  { id: 'I-IV-V',       name: 'Classic (C – F – G)',         chords: [['C3','E3','G3'], ['F3','A3','C4'], ['G3','B3','D4']] },
+  { id: 'I-vi-IV-V',    name: '50s Pop (C – Am – F – G)',    chords: [['C3','E3','G3'], ['A3','C4','E4'], ['F3','A3','C4'], ['G3','B3','D4']] },
+  { id: 'I-V-vi-IV',    name: 'Pop (C – G – Am – F)',        chords: [['C3','E3','G3'], ['G3','B3','D4'], ['A3','C4','E4'], ['F3','A3','C4']] },
+  { id: 'vi-IV-I-V',    name: 'Anthem (Am – F – C – G)',     chords: [['A3','C4','E4'], ['F3','A3','C4'], ['C3','E3','G3'], ['G3','B3','D4']] },
+  { id: 'I-iii-IV-V',   name: 'Bright (C – Em – F – G)',     chords: [['C3','E3','G3'], ['E3','G3','B3'], ['F3','A3','C4'], ['G3','B3','D4']] },
+  { id: 'i-VII-VI-VII', name: 'Mystic minor (Am – G – F – G)', chords: [['A3','C4','E4'], ['G3','B3','D4'], ['F3','A3','C4'], ['G3','B3','D4']] }
+];
+
+let backingSynth = null;
+let backingVol   = null;
+let backingLoop  = null;
+let backingIndex = 0;
+const backingState = {
+  progressionId: 'I-V-vi-IV',
+  instrument:    'pad',
+  bpm:           90,
+  volume:        -16,
+  maxLoops:      3,   // backing auto-stops after this many full progressions
+  isPlaying:     false
+};
+
+async function ensureBackingAudio() {
+  await ensureAudio();
+  if (!backingVol) {
+    backingVol = new Tone.Volume(backingState.volume).connect(reverb);
+  }
+  rebuildBackingSynth();
+}
+
+function rebuildBackingSynth() {
+  if (backingSynth) { try { backingSynth.dispose(); } catch(e){} backingSynth = null; }
+  const built = buildInstrument(backingState.instrument);
+  backingSynth = built.synth;
+  built.output.connect(backingVol);
+}
+
+async function startBacking() {
+  await ensureBackingAudio();
+  if (backingState.isPlaying) stopBacking();
+  const prog = PROGRESSIONS.find(p => p.id === backingState.progressionId) || PROGRESSIONS[0];
+  Tone.Transport.bpm.value = backingState.bpm;
+  backingIndex = 0;
+  const maxLoops  = Math.max(1, backingState.maxLoops || 3);
+  const totalSteps = prog.chords.length * maxLoops;
+  backingLoop = new Tone.Loop((time) => {
+    const chord = prog.chords[backingIndex % prog.chords.length];
+    try { backingSynth.triggerAttackRelease(chord, '2n', time, 0.7); } catch(e) {}
+    backingIndex++;
+    // Auto-stop after maxLoops full cycles of the progression
+    if (backingIndex >= totalSteps) {
+      Tone.Transport.scheduleOnce(() => stopBacking(), '+2n');
+    }
+  }, '2n').start(0);
+  Tone.Transport.start();
+  backingState.isPlaying = true;
+  updateBackingUI();
+  if (typeof refreshBackingActiveIndicator === 'function') refreshBackingActiveIndicator();
+}
+
+function stopBacking() {
+  if (backingLoop) { try { backingLoop.dispose(); } catch(e){} backingLoop = null; }
+  try { Tone.Transport.stop(); Tone.Transport.cancel(0); } catch(e) {}
+  try { backingSynth && backingSynth.releaseAll && backingSynth.releaseAll(); } catch(e) {}
+  backingState.isPlaying = false;
+  updateBackingUI();
+  if (typeof refreshBackingActiveIndicator === 'function') refreshBackingActiveIndicator();
+}
+
+function setBackingBpm(n) {
+  n = Math.max(40, Math.min(200, n));
+  backingState.bpm = n;
+  try { Tone.Transport.bpm.rampTo(n, 0.1); } catch(e) {}
+  document.getElementById('bpmLabel').textContent = `${n} BPM`;
+}
+
+function setBackingVolume(db) {
+  db = Math.max(-40, Math.min(6, db));
+  backingState.volume = db;
+  if (backingVol) backingVol.volume.rampTo(db, 0.1);
+  document.getElementById('backVolLabel').textContent = `${db > 0 ? '+' : ''}${db} dB`;
+}
+
+function setBackingInstrument(name) {
+  backingState.instrument = name;
+  if (backingSynth) {
+    const wasPlaying = backingState.isPlaying;
+    if (wasPlaying) stopBacking();
+    rebuildBackingSynth();
+    if (wasPlaying) startBacking();
+  }
+}
+
+function updateBackingUI() {
+  const playBtn = document.getElementById('backingPlay');
+  const stopBtn = document.getElementById('backingStop');
+  if (!playBtn || !stopBtn) return;
+  if (backingState.isPlaying) {
+    playBtn.textContent = '🎶 Playing…';
+    playBtn.classList.add('success');
+    stopBtn.style.opacity = '1';
+  } else {
+    playBtn.textContent = '▶ Play';
+    playBtn.classList.remove('success');
+    stopBtn.style.opacity = '0.7';
+  }
+}
+
+function showBackingModal() {
+  // Render progression picker
+  const list = document.getElementById('progressionList');
+  list.innerHTML = '';
+  for (const p of PROGRESSIONS) {
+    const el = document.createElement('div');
+    el.className = 'type-pick' + (p.id === backingState.progressionId ? ' selected' : '');
+    el.style.fontSize = '13px';
+    el.textContent = p.name;
+    el.onclick = () => {
+      backingState.progressionId = p.id;
+      showBackingModal();
+      if (backingState.isPlaying) startBacking(); // restart with new prog
+    };
+    list.appendChild(el);
+  }
+  document.getElementById('backingInstrument').value = backingState.instrument;
+  document.getElementById('bpmLabel').textContent    = `${backingState.bpm} BPM`;
+  document.getElementById('backVolLabel').textContent = `${backingState.volume} dB`;
+  document.getElementById('loopsLabel').textContent   = `${backingState.maxLoops}`;
+  updateBackingUI();
+  document.getElementById('backingModal').classList.add('show');
+}
+
+// ============== TARGETS ==============
+const COLORS = ['#ff6b6b','#ffa94d','#ffd93d','#6bcf7f','#4dabf7','#9775fa','#ff6bc1','#ffffff','#a78bfa','#34d399','#f59e0b','#ec4899','#06b6d4','#84cc16','#f97316','#e11d48'];
+const EMOJIS = [
+  '','🎵','🎶','⭐','🌟','✨','🌙','☀️','🌞','🌈','🌸','🌺','🌻','🌷','🌴','🍃','🍀','🔥','💎','🎈','🎸','🎺','🥁','🪐',
+  '🐑','🐰','🐶','🐱','🐭','🐹','🐻','🐼','🐨','🐯','🦁','🦊','🦝','🐮','🐷','🐸','🐵','🐔','🐤','🦆','🦉','🦅','🦜','🐧',
+  '🐢','🦎','🐍','🐉','🦄','🦋','🐝','🐞','🐛','🐌','🦔','🐿','🦘','🦒','🦓','🐘','🦏','🦛','🐳','🐬','🐟','🐠','🐡','🦈',
+  '🦀','🐙','🦑','🦐','🌊','🐚','🪷','🐦','🦢','🦩'
+];
+const ANIMS  = ['none','swim','float','drift','fly','bounce','pulse','spin','wobble','shake','twinkle','rainbow','dance','swivel'];
+
+const TARGET_TYPES = [
+  { id: 'note',       label: '🎵 Note' },
+  { id: 'instrument', label: '🎹 Sound' },
+  { id: 'effect',     label: '🌀 Reverb' },
+  { id: 'volume',     label: '🔊 Volume' },
+  { id: 'octave',     label: '8va Octave' },
+  { id: 'theme',      label: '🎨 Theme' },
+  { id: 'panic',      label: '🔇 Mute' },
+  { id: 'reward',     label: '🌝 Reward' },
+  { id: 'backing',    label: '🎶 Backing' },
+  { id: 'drum',       label: '🥁 Drum' }
+];
+const REACTIONS = ['sparkles','confetti','fireworks','rainbow','speech','applause'];
+
+function uid() { return Math.random().toString(36).slice(2, 9); }
+
+function addTarget(type = 'note', defaults = {}) {
+  const t = {
+    id: uid(),
+    type,
+    x: defaults.x ?? (0.25 + Math.random() * 0.5),
+    y: defaults.y ?? (0.3 + Math.random() * 0.4),
+    size: defaults.size ?? 80,
+    color: defaults.color ?? COLORS[Math.floor(Math.random()*COLORS.length)],
+    label: defaults.label ?? '',
+    emoji: defaults.emoji ?? '',
+    anim:  defaults.anim ?? 'none',
+    notes: defaults.notes ?? ['C4'],
+    instrument: defaults.instrument ?? 'piano',
+    effect: defaults.effect ?? 0.5,
+    volume: defaults.volume ?? -6,
+    octave: defaults.octave ?? 1,
+    themeName: defaults.themeName ?? 'ocean',
+    reaction: defaults.reaction ?? 'sparkles',
+    speechText: defaults.speechText ?? 'Yay!',
+    progression: defaults.progression ?? 'I-V-vi-IV',
+    backingAction: defaults.backingAction ?? 'start',
+    backingInstrument: defaults.backingInstrument ?? null,
+    backingBpm: defaults.backingBpm ?? null,
+    drumPattern: defaults.drumPattern ?? 'kickSnare',
+    drumMeasures: defaults.drumMeasures ?? 1
+  };
+  if (!t.label) t.label = autoLabel(t);
+  palette.targets.push(t);
+  renderTargets();
+  scheduleSave();
+  return t;
+}
+function autoLabel(t) {
+  if (t.type === 'note')       return t.notes.join(' ');
+  if (t.type === 'instrument') return t.instrument;
+  if (t.type === 'effect')     return `🌀 ${Math.round(t.effect*100)}%`;
+  if (t.type === 'volume')     return `🔊 ${t.volume}dB`;
+  if (t.type === 'octave')     return `8va ${t.octave>0?'+':''}${t.octave}`;
+  if (t.type === 'theme')      return t.themeName;
+  if (t.type === 'panic')      return 'OFF';
+  if (t.type === 'reward')     return '';
+  if (t.type === 'backing') {
+    if (t.backingAction === 'stop') return '⏹ Stop';
+    const p = PROGRESSIONS.find(pp => pp.id === t.progression);
+    return p ? p.name.split(' (')[0] : 'Backing';
+  }
+  if (t.type === 'drum') {
+    const d = DRUM_PATTERNS[t.drumPattern];
+    return d ? d.name : 'Drum';
+  }
+  return '';
+}
+function deleteTarget(id) {
+  palette.targets = palette.targets.filter(t => t.id !== id);
+  renderTargets();
+  scheduleSave();
+}
+function getTarget(id) { return palette.targets.find(t => t.id === id); }
+
+// ============== RENDER ==============
+function renderTargets() {
+  const layer = document.getElementById('targets');
+  const stage = document.getElementById('stage');
+  const w = stage.clientWidth, h = stage.clientHeight;
+  layer.innerHTML = '';
+  for (const t of palette.targets) {
+    const el = document.createElement('div');
+    el.className = 'target';
+    el.dataset.id = t.id;
+    el.dataset.type = t.type;
+    if (t.type === 'backing' && t.backingAction === 'stop') el.dataset.action = 'stop';
+    if (t.type === 'drum') el.dataset.pat = t.drumPattern || 'kickSnare';
+    if (t.anim && t.anim !== 'none') el.dataset.anim = t.anim;
+    el.style.width = el.style.height = t.size + 'px';
+    el.style.left = (t.x * w - t.size/2) + 'px';
+    el.style.top  = (t.y * h - t.size/2) + 'px';
+    if (t.type === 'note') {
+      el.style.background = `radial-gradient(circle at 35% 30%, ${lighten(t.color,30)}, ${t.color} 60%, ${darken(t.color,20)})`;
+    }
+    el.style.color = t.color;
+    // Scale the giant "bg-label" with the target's diameter so short note
+    // letters fill most of the circle on big targets and stay readable on
+    // small ones.
+    el.style.setProperty('--bg-label-size', Math.round(t.size * 0.55) + 'px');
+
+    let inner = '';
+    const hasEmoji = !!t.emoji;
+    const hasLabel = !!t.label;
+    const isReward = t.type === 'reward';
+    // Small targets (the octave-up minis) put the animal ON TOP of the circle
+    // so the letter gets the whole face.  Reward (moon) is excluded — it has
+    // its own built-in face SVG.
+    const useEmojiAbove = !isReward && hasEmoji && hasLabel && t.size < 75;
+
+    if (useEmojiAbove) {
+      inner += `<div class="emoji emoji-above">${t.emoji}</div>`;
+      inner += `<div class="label bg-label">${escapeHtml(t.label)}</div>`;
+    } else if (hasEmoji && hasLabel) {
+      // Animal floating high in the circle, note name big and ghostly below.
+      inner += `<div class="label bg-label with-emoji">${escapeHtml(t.label)}</div>`;
+      inner += `<div class="emoji shifted-up">${t.emoji}</div>`;
+    } else if (isReward && !hasEmoji) {
+      // Reward with no custom emoji: built-in smiley face. Label (if any)
+      // shows as a small ribbon at the bottom (styled by reward CSS).
+      inner += smileyFaceSvg();
+      if (hasLabel) inner += `<div class="label">${escapeHtml(t.label)}</div>`;
+    } else if (hasEmoji) {
+      inner += `<div class="emoji">${t.emoji}</div>`;
+    } else if (hasLabel) {
+      // No animal — show the label big (fills the circle).
+      inner += `<div class="label bg-label">${escapeHtml(t.label)}</div>`;
+    } else {
+      inner += `<div class="label">${escapeHtml(autoLabel(t))}</div>`;
+    }
+    el.innerHTML = inner;
+    layer.appendChild(el);
+  }
+}
+
+function smileyFaceSvg() {
+  // Big bright moon-face: large eyes with white sparkle pupils, a really wide
+  // upturned smile, and a soft pink blush. Stroke is near-black so it reads
+  // crisply against the white moon surface.
+  return `<svg class="face-svg" viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="33" cy="37" r="8.5" fill="#1a1010"/>
+    <circle cx="67" cy="37" r="8.5" fill="#1a1010"/>
+    <circle cx="36" cy="34" r="3"   fill="#ffffff"/>
+    <circle cx="70" cy="34" r="3"   fill="#ffffff"/>
+    <path d="M 20 52 Q 50 96 80 52"
+          stroke="#1a1010" stroke-width="10"
+          fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 30 64 Q 50 78 70 64"
+          stroke="#ff8aa3" stroke-width="5"
+          fill="none" stroke-linecap="round" opacity="0.75"/>
+    <circle cx="18" cy="60" r="6" fill="#ffb6c1" opacity="0.45"/>
+    <circle cx="82" cy="60" r="6" fill="#ffb6c1" opacity="0.45"/>
+  </svg>`;
+}
+
+function hexToRgb(hex) {
+  hex = String(hex).replace('#','');
+  if (hex.length === 3) hex = hex.split('').map(c=>c+c).join('');
+  return { r: parseInt(hex.slice(0,2),16)||0, g: parseInt(hex.slice(2,4),16)||0, b: parseInt(hex.slice(4,6),16)||0 };
+}
+function lighten(hex, pct) {
+  const {r,g,b} = hexToRgb(hex);
+  return `rgb(${Math.min(255, r + pct*2.55)|0}, ${Math.min(255, g + pct*2.55)|0}, ${Math.min(255, b + pct*2.55)|0})`;
+}
+function darken(hex, pct) {
+  const {r,g,b} = hexToRgb(hex);
+  return `rgb(${Math.max(0, r - pct*2.55)|0}, ${Math.max(0, g - pct*2.55)|0}, ${Math.max(0, b - pct*2.55)|0})`;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+function renderScenery() {
+  const s = document.getElementById('scenery');
+  s.innerHTML = '';
+  if (palette.theme === 'night') {
+    // (The moon is now an interactive reward target, not a scenery element.
+    //  Add one with the ＋ Target button → Reward type, or load the
+    //  "Mary Had a Little Lamb (Night)" example to see it in place.)
+    for (let i = 0; i < 60; i++) {
+      const star = document.createElement('div'); star.className = 'star';
+      star.style.left = Math.random()*100 + '%';
+      star.style.top  = Math.random()*80 + '%';
+      star.style.animationDelay = (Math.random()*3) + 's';
+      const sz = 1 + Math.random()*2;
+      star.style.width = star.style.height = sz + 'px';
+      s.appendChild(star);
+    }
+  } else if (palette.theme === 'sunset') {
+    const sun = document.createElement('div'); sun.className = 'sun'; s.appendChild(sun);
+    const sil = document.createElement('div'); sil.className = 'silhouette'; s.appendChild(sil);
+  } else if (palette.theme === 'ocean') {
+    for (let i = 0; i < 3; i++) {
+      const w = document.createElement('div'); w.className = 'wave';
+      w.style.bottom = (i*30) + 'px';
+      w.style.animationDelay = (i*0.6) + 's';
+      s.appendChild(w);
+    }
+    for (let i = 0; i < 8; i++) {
+      const b = document.createElement('div'); b.className = 'bubble';
+      b.style.left = Math.random()*100 + '%';
+      b.style.bottom = (-20 - Math.random()*100) + 'px';
+      b.style.animationDelay = (Math.random()*6) + 's';
+      b.style.width = b.style.height = (4 + Math.random()*8) + 'px';
+      s.appendChild(b);
+    }
+  }
+}
+
+// ============== POINTER HANDLING ==============
+// pointerStates keyed by pointerId: { targetEl } -- last target the pointer was over
+const pointerStates = new Map();
+
+function setupStage() {
+  const stage = document.getElementById('stage');
+
+  stage.addEventListener('pointerdown', (e) => {
+    if (mode === 'arrange') {
+      const tEl = e.target.closest && e.target.closest('.target');
+      if (tEl) {
+        e.preventDefault();
+        const t = getTarget(tEl.dataset.id);
+        if (!t) return;
+        dragState = {
+          targetEl: tEl,
+          target: t,
+          startX: e.clientX, startY: e.clientY,
+          origX: t.x, origY: t.y,
+          moved: false,
+          pointerId: e.pointerId,
+          downAt: Date.now()
+        };
+        try { stage.setPointerCapture(e.pointerId); } catch(_) {}
+      }
+    } else if (mode === 'play') {
+      e.preventDefault();
+      handlePointerUpdate(e);
+    }
+  }, { passive: false });
+
+  stage.addEventListener('pointermove', (e) => {
+    if (dragState && e.pointerId === dragState.pointerId) {
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragState.moved = true;
+      if (dragState.moved) {
+        const w = stage.clientWidth, h = stage.clientHeight;
+        dragState.target.x = Math.max(0.03, Math.min(0.97, dragState.origX + dx / w));
+        dragState.target.y = Math.max(0.03, Math.min(0.97, dragState.origY + dy / h));
+        positionTarget(dragState.targetEl, dragState.target);
+      }
+      return;
+    }
+    if (mode === 'play') handlePointerUpdate(e);
+  }, { passive: true });
+
+  stage.addEventListener('pointerup', (e) => {
+    if (dragState && e.pointerId === dragState.pointerId) {
+      const ds = dragState;
+      dragState = null;
+      try { stage.releasePointerCapture(e.pointerId); } catch(_) {}
+      if (!ds.moved && Date.now() - ds.downAt < 600) {
+        openEditModal(ds.target.id);
+      } else if (ds.moved) {
+        scheduleSave();
+      }
+      return;
+    }
+    if (mode === 'play') {
+      const st = pointerStates.get(e.pointerId);
+      if (st && st.targetEl) st.targetEl.classList.remove('firing');
+      pointerStates.delete(e.pointerId);
+    }
+  });
+
+  stage.addEventListener('pointercancel', (e) => {
+    pointerStates.delete(e.pointerId);
+    if (dragState && e.pointerId === dragState.pointerId) dragState = null;
+  });
+
+  // Mouse hover (no click) should also play in Play mode
+  stage.addEventListener('pointerenter', (e) => {
+    if (mode === 'play' && e.pointerType !== 'touch') handlePointerUpdate(e);
+  });
+}
+
+function positionTarget(el, t) {
+  const stage = document.getElementById('stage');
+  const w = stage.clientWidth, h = stage.clientHeight;
+  el.style.left = (t.x * w - t.size/2) + 'px';
+  el.style.top  = (t.y * h - t.size/2) + 'px';
+}
+
+function handlePointerUpdate(e) {
+  // For touch, only track while finger is down. pointermove for touch already
+  // implies pointer is down. For mouse, pointermove fires on hover too.
+  if (e.pointerType === 'touch' && e.type !== 'pointermove' && e.type !== 'pointerdown') return;
+
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  let tEl = null;
+  if (el) tEl = el.classList && el.classList.contains('target') ? el : (el.closest ? el.closest('.target') : null);
+  const prev = pointerStates.get(e.pointerId);
+  const prevEl = prev?.targetEl || null;
+  if (prevEl !== tEl) {
+    if (prevEl) prevEl.classList.remove('firing');
+    if (tEl) fireTarget(tEl);
+    pointerStates.set(e.pointerId, { targetEl: tEl });
+  }
+}
+
+function fireTarget(el) {
+  const t = getTarget(el.dataset.id);
+  if (!t) return;
+  el.classList.add('firing');
+  spawnRipple(el);
+  spawnSparkles(el);
+  if (t.type === 'note')           playNotes(t.notes, '8n');
+  else if (t.type === 'instrument') setInstrument(t.instrument);
+  else if (t.type === 'effect')     setReverb(t.effect);
+  else if (t.type === 'volume')     setVolume(t.volume);
+  else if (t.type === 'octave')     setOctaveShift(t.octave);
+  else if (t.type === 'theme')      setTheme(t.themeName);
+  else if (t.type === 'panic')      allNotesOff();
+  else if (t.type === 'reward') {
+    // Reward: play any configured notes, then run the chosen celebration.
+    if (t.notes && t.notes.length) playNotes(t.notes, '4n');
+    spawnCelebration(el, t.reaction || 'sparkles', t.speechText || 'Yay!');
+  }
+  else if (t.type === 'drum') {
+    fireDrum(t);
+  }
+  else if (t.type === 'backing') {
+    if (t.backingAction === 'stop') {
+      stopBacking();
+      showBanner('Backing stopped');
+    } else {
+      // Start (or switch to) this target's chord progression.
+      backingState.progressionId = t.progression || backingState.progressionId;
+      if (t.backingInstrument) backingState.instrument = t.backingInstrument;
+      if (typeof t.backingBpm === 'number' && t.backingBpm > 0) backingState.bpm = t.backingBpm;
+      startBacking();
+      const p = PROGRESSIONS.find(pp => pp.id === backingState.progressionId);
+      showBanner(`▶ ${p ? p.name : 'Backing'}`);
+    }
+    refreshBackingActiveIndicator();
+  }
+
+  setTimeout(() => el.classList.remove('firing'), 280);
+}
+
+function refreshBackingActiveIndicator() {
+  document.querySelectorAll('.target[data-type="backing"]').forEach(el => {
+    const t = getTarget(el.dataset.id);
+    if (!t) return;
+    const active = backingState.isPlaying
+      && t.backingAction !== 'stop'
+      && t.progression === backingState.progressionId;
+    el.classList.toggle('backing-active', active);
+  });
+}
+
+function spawnCelebration(el, kind, speech) {
+  const rect = el.getBoundingClientRect();
+  const stage = document.getElementById('stage');
+  const sRect = stage.getBoundingClientRect();
+  const cx = rect.left - sRect.left + rect.width/2;
+  const cy = rect.top  - sRect.top  + rect.height/2;
+
+  if (kind === 'sparkles') {
+    const chars = ['✨','⭐','🌟','💫','🌈'];
+    for (let i = 0; i < 16; i++) {
+      const sp = document.createElement('div');
+      sp.className = 'sparkle';
+      sp.textContent = chars[i % chars.length];
+      sp.style.left = cx + 'px';
+      sp.style.top  = cy + 'px';
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 60 + Math.random() * 140;
+      sp.style.setProperty('--dx', Math.cos(ang)*dist + 'px');
+      sp.style.setProperty('--dy', Math.sin(ang)*dist + 'px');
+      sp.style.fontSize = (18 + Math.random()*22) + 'px';
+      stage.appendChild(sp);
+      setTimeout(() => sp.remove(), 1400);
+    }
+  } else if (kind === 'confetti') {
+    const colors = ['#ff6b6b','#ffd93d','#6bcf7f','#4dabf7','#9775fa','#ff6bc1','#fb923c','#22d3ee'];
+    for (let i = 0; i < 24; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.background = colors[i % colors.length];
+      c.style.left = cx + 'px';
+      c.style.top  = cy + 'px';
+      // upward fan: angles from -160° to -20° (so confetti shoots up & spreads)
+      const angDeg = -90 + (Math.random()-0.5) * 130;
+      const ang = angDeg * Math.PI / 180;
+      const dist = 80 + Math.random() * 140;
+      c.style.setProperty('--dx', Math.cos(ang)*dist + 'px');
+      c.style.setProperty('--dy', Math.sin(ang)*dist + 'px');
+      stage.appendChild(c);
+      setTimeout(() => c.remove(), 1600);
+    }
+  } else if (kind === 'fireworks') {
+    const N = 28;
+    for (let i = 0; i < N; i++) {
+      const fw = document.createElement('div');
+      fw.className = 'firework';
+      fw.style.left = cx + 'px';
+      fw.style.top  = cy + 'px';
+      const ang = (i / N) * Math.PI * 2;
+      const dist = 110 + Math.random() * 60;
+      fw.style.setProperty('--dx', Math.cos(ang)*dist + 'px');
+      fw.style.setProperty('--dy', Math.sin(ang)*dist + 'px');
+      const hue = Math.floor(Math.random()*360);
+      fw.style.background = `hsl(${hue}, 90%, 65%)`;
+      fw.style.color = `hsl(${hue}, 90%, 65%)`;
+      stage.appendChild(fw);
+      setTimeout(() => fw.remove(), 1000);
+    }
+  } else if (kind === 'rainbow') {
+    const hues = [0, 36, 60, 120, 200, 270, 320];
+    hues.forEach((h, i) => setTimeout(() => {
+      const r = document.createElement('div');
+      r.className = 'rainbow-ring';
+      r.style.left = cx + 'px';
+      r.style.top  = cy + 'px';
+      r.style.color = `hsl(${h}, 90%, 60%)`;
+      stage.appendChild(r);
+      setTimeout(() => r.remove(), 1100);
+    }, i * 70));
+  } else if (kind === 'speech') {
+    const sb = document.createElement('div');
+    sb.className = 'speech';
+    sb.textContent = speech || 'Yay!';
+    sb.style.left = cx + 'px';
+    sb.style.top  = cy + 'px';
+    stage.appendChild(sb);
+    setTimeout(() => sb.remove(), 1300);
+  } else if (kind === 'applause') {
+    // Audio crowd applause + a gentle sparkle shower for visual reward
+    playApplause();
+    spawnCelebration(el, 'sparkles');
+  }
+}
+
+function spawnRipple(el) {
+  const rect = el.getBoundingClientRect();
+  const stage = document.getElementById('stage');
+  const sRect = stage.getBoundingClientRect();
+  const r = document.createElement('div');
+  r.className = 'ripple';
+  const size = rect.width * 1.2;
+  r.style.width = r.style.height = size + 'px';
+  r.style.left = (rect.left - sRect.left + rect.width/2 - size/2) + 'px';
+  r.style.top  = (rect.top  - sRect.top  + rect.height/2 - size/2) + 'px';
+  r.style.borderColor = getTarget(el.dataset.id)?.color || 'white';
+  stage.appendChild(r);
+  setTimeout(() => r.remove(), 700);
+}
+
+function spawnSparkles(el) {
+  const rect = el.getBoundingClientRect();
+  const stage = document.getElementById('stage');
+  const sRect = stage.getBoundingClientRect();
+  const cx = rect.left - sRect.left + rect.width/2;
+  const cy = rect.top  - sRect.top  + rect.height/2;
+  const color = getTarget(el.dataset.id)?.color || 'white';
+  for (let i = 0; i < 6; i++) {
+    const sp = document.createElement('div');
+    sp.className = 'spark';
+    sp.style.background = color;
+    sp.style.left = cx + 'px';
+    sp.style.top  = cy + 'px';
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 30 + Math.random() * 30;
+    sp.style.setProperty('--dx', Math.cos(ang)*dist + 'px');
+    sp.style.setProperty('--dy', Math.sin(ang)*dist + 'px');
+    stage.appendChild(sp);
+    setTimeout(() => sp.remove(), 750);
+  }
+}
+
+// ============== MODE ==============
+function setMode(m) {
+  mode = m;
+  document.body.classList.toggle('arrange', m === 'arrange');
+  document.getElementById('modeBtn').textContent = m === 'play' ? '✎ Arrange' : '▶ Play';
+  // clear any stale firing states
+  pointerStates.clear();
+  document.querySelectorAll('.target.firing').forEach(el => el.classList.remove('firing'));
+}
+
+// ============== EDIT MODAL ==============
+function openEditModal(id) {
+  editingId = id;
+  const t = getTarget(id);
+  if (!t) return;
+
+  const typePicker = document.getElementById('typePicker');
+  typePicker.innerHTML = '';
+  for (const tt of TARGET_TYPES) {
+    const el = document.createElement('div');
+    el.className = 'type-pick' + (tt.id === t.type ? ' selected' : '');
+    el.textContent = tt.label;
+    el.onclick = () => { t.type = tt.id; openEditModal(id); };
+    typePicker.appendChild(el);
+  }
+
+  const colorGrid = document.getElementById('colorGrid');
+  colorGrid.innerHTML = '';
+  for (const c of COLORS) {
+    const sw = document.createElement('div');
+    sw.className = 'color-swatch' + (c === t.color ? ' selected' : '');
+    sw.style.background = c;
+    sw.onclick = () => { t.color = c; openEditModal(id); };
+    colorGrid.appendChild(sw);
+  }
+
+  const emojiGrid = document.getElementById('emojiGrid');
+  emojiGrid.innerHTML = '';
+  for (const em of EMOJIS) {
+    const ep = document.createElement('div');
+    ep.className = 'emoji-pick' + (em === t.emoji ? ' selected' : '');
+    ep.textContent = em || '∅';
+    ep.onclick = () => { t.emoji = em; openEditModal(id); };
+    emojiGrid.appendChild(ep);
+  }
+
+  const animGrid = document.getElementById('animGrid');
+  animGrid.innerHTML = '';
+  for (const a of ANIMS) {
+    const ap = document.createElement('div');
+    ap.className = 'anim-pick' + (a === t.anim ? ' selected' : '');
+    ap.textContent = a;
+    ap.onclick = () => { t.anim = a; openEditModal(id); };
+    animGrid.appendChild(ap);
+  }
+
+  const instSel = document.getElementById('instrumentInput');
+  instSel.innerHTML = INSTRUMENTS.map(n => `<option value="${n}"${n===t.instrument?' selected':''}>${n}</option>`).join('');
+
+  document.getElementById('notesInput').value     = t.notes.join(', ');
+  document.getElementById('labelInput').value     = t.label || '';
+  document.getElementById('effectInput').value    = t.effect;
+  document.getElementById('volumeInput').value    = t.volume;
+  document.getElementById('octaveInput').value    = t.octave;
+  document.getElementById('themeInput').value     = t.themeName;
+  document.getElementById('reactionInput').value  = t.reaction || 'sparkles';
+  document.getElementById('speechInput').value    = t.speechText || 'Yay!';
+  document.getElementById('backingActionInput').value     = t.backingAction || 'start';
+  // Populate progression options if needed
+  const progSel = document.getElementById('backingProgressionInput');
+  progSel.innerHTML = PROGRESSIONS.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+  progSel.value = t.progression || 'I-V-vi-IV';
+  document.getElementById('backingInstrumentTargetInput').value = t.backingInstrument || '';
+  document.getElementById('backingBpmInput').value = t.backingBpm || '';
+  document.getElementById('drumPatternInput').value = t.drumPattern || 'kick';
+  document.getElementById('drumMeasLabel').textContent = (t.drumMeasures || 4);
+  document.getElementById('sizeLabel').textContent = t.size;
+
+  updateModalFields(t);
+  document.getElementById('editModal').classList.add('show');
+}
+
+function updateModalFields(t) {
+  // Reward targets also use the Notes field (they can play a chord on hover)
+  document.getElementById('notesField').style.display      = (t.type === 'note' || t.type === 'reward') ? '' : 'none';
+  document.getElementById('instrumentField').style.display = t.type === 'instrument' ? '' : 'none';
+  document.getElementById('effectField').style.display     = t.type === 'effect'     ? '' : 'none';
+  document.getElementById('volumeField').style.display     = t.type === 'volume'     ? '' : 'none';
+  document.getElementById('octaveField').style.display     = t.type === 'octave'     ? '' : 'none';
+  document.getElementById('themeField').style.display      = t.type === 'theme'      ? '' : 'none';
+  document.getElementById('rewardField').style.display     = t.type === 'reward'     ? '' : 'none';
+  document.getElementById('backingField').style.display    = t.type === 'backing'    ? '' : 'none';
+  document.getElementById('drumField').style.display       = t.type === 'drum'       ? '' : 'none';
+}
+
+function saveTargetEdit() {
+  const t = getTarget(editingId);
+  if (!t) return;
+  const raw = document.getElementById('notesInput').value;
+  t.notes = raw.split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
+  if (!t.notes.length) t.notes = ['C4'];
+  t.label      = document.getElementById('labelInput').value || autoLabel(t);
+  t.instrument = document.getElementById('instrumentInput').value;
+  t.effect     = parseFloat(document.getElementById('effectInput').value) || 0;
+  t.volume     = parseFloat(document.getElementById('volumeInput').value) || -6;
+  t.octave     = parseInt(document.getElementById('octaveInput').value, 10) || 0;
+  t.themeName  = document.getElementById('themeInput').value;
+  t.reaction   = document.getElementById('reactionInput').value || 'sparkles';
+  t.speechText = document.getElementById('speechInput').value || 'Yay!';
+  t.backingAction     = document.getElementById('backingActionInput').value || 'start';
+  t.progression       = document.getElementById('backingProgressionInput').value || 'I-V-vi-IV';
+  t.backingInstrument = document.getElementById('backingInstrumentTargetInput').value || null;
+  const bpmRaw = document.getElementById('backingBpmInput').value;
+  t.backingBpm = bpmRaw ? parseInt(bpmRaw, 10) : null;
+  t.drumPattern  = document.getElementById('drumPatternInput').value || 'kick';
+  t.drumMeasures = parseInt(document.getElementById('drumMeasLabel').textContent, 10) || 4;
+  t.size       = parseInt(document.getElementById('sizeLabel').textContent, 10) || 80;
+  document.getElementById('editModal').classList.remove('show');
+  renderTargets();
+  scheduleSave();
+}
+
+// ============== SAVE / LOAD / SHARE ==============
+function paletteToJSON() { return JSON.stringify(palette, null, 2); }
+
+// SAFETY: palette state is persisted ONLY in this browser's localStorage.
+// The URL bar is deliberately kept clean so nothing in the page address ever
+// contains the palette or any identifying information. Users share by
+// exporting / emailing the .txt file via the Save button.
+function scheduleSave() {
+  clearTimeout(hashSaveTimer);
+  hashSaveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem('musicPalette', JSON.stringify(palette));
+    } catch(e) {}
+  }, 250);
+}
+
+function loadFromLocal() {
+  const s = localStorage.getItem('musicPalette');
+  if (!s) return false;
+  try { applyPalette(JSON.parse(s)); return true; } catch(e) { return false; }
+}
+
+function makeMoonTarget(overrides = {}) {
+  return Object.assign({
+    id: 'moon_' + Math.random().toString(36).slice(2, 7),
+    type: 'reward',
+    x: 0.88, y: 0.18, size: 140,
+    label: '', emoji: '', color: '#ffffff',
+    anim: 'swivel',
+    notes: ['C5','E5','G5','C6'],
+    reaction: 'applause', speechText: 'Yay!',
+    instrument: 'piano', effect: 0.5, volume: -6, octave: 1, themeName: 'ocean'
+  }, overrides);
+}
+
+function applyPalette(p) {
+  if (!p || typeof p !== 'object') return;
+  palette = {
+    name: p.name || 'Palette',
+    theme: ['studio','ocean','sunset','night'].includes(p.theme) ? p.theme : 'studio',
+    notation: typeof p.notation === 'string' ? p.notation : '',
+    contributor: typeof p.contributor === 'string' ? p.contributor : '',
+    country:     typeof p.country     === 'string' ? p.country     : '',
+    settings: Object.assign({}, DEFAULT_PALETTE.settings, p.settings || {}),
+    targets: Array.isArray(p.targets) ? p.targets.map(t => Object.assign({
+      id: uid(), type: 'note', x: 0.5, y: 0.5, size: 80, color: '#ffffff',
+      label: '', emoji: '', anim: 'none', notes: ['C4'],
+      instrument: 'piano', effect: 0.5, volume: -6, octave: 1, themeName: 'ocean',
+      reaction: 'sparkles', speechText: 'Yay!',
+      progression: 'I-V-vi-IV', backingAction: 'start',
+      backingInstrument: null, backingBpm: null,
+      drumPattern: 'kick', drumMeasures: 4
+    }, t)) : []
+  };
+  // Night palettes always have the smiling moon. If you'd rather play a
+  // moonless night, switch the theme to Studio.
+  if (palette.theme === 'night' && !palette.targets.some(t => t.type === 'reward')) {
+    palette.targets.push(makeMoonTarget());
+  }
+  setTheme(palette.theme);
+  document.getElementById('instrumentPill').textContent = `🎹 ${palette.settings.instrument}`;
+  document.getElementById('octavePill').textContent = `8va: ${palette.settings.octaveShift>0?'+':''}${palette.settings.octaveShift}`;
+  updateVolReadout();
+  updateRevReadout();
+  renderNotation();
+  if (audioReady) {
+    setInstrument(palette.settings.instrument);
+    if (masterVol) masterVol.volume.value = palette.settings.volume;
+    if (reverb) reverb.wet.value = palette.settings.reverb;
+  }
+  renderTargets();
+  // Show a thank-you banner if the palette has a credit set.
+  setTimeout(maybeShowAttributionBanner, 250);
+}
+
+function renderNotation() {
+  const wm = document.getElementById('notationWatermark');
+  if (wm) wm.textContent = palette.notation || '';
+}
+
+function editNotation() {
+  const current = palette.notation || '';
+  const next = prompt(
+    'Notation / tablature for this palette\n' +
+    '(letter names, tab, lyrics, anything — shows at top of stage):',
+    current
+  );
+  if (next !== null) {
+    palette.notation = next;
+    renderNotation();
+    scheduleSave();
+  }
+}
+
+function showSaveModal() {
+  document.getElementById('ioTitle').firstChild.nodeValue = 'Save Palette ';
+  document.getElementById('ioLabel').textContent = 'Copy this text or download as a .txt file';
+  document.getElementById('ioHelp').textContent = 'Save the file anywhere you like. You can paste it back via the Load button or email it to a friend.';
+  const ta = document.getElementById('ioText');
+  ta.value = paletteToJSON(); ta.readOnly = true;
+  document.getElementById('ioApply').style.display = 'none';
+  document.getElementById('ioCopy').style.display = '';
+  document.getElementById('ioDownload').style.display = '';
+  document.getElementById('ioModal').classList.add('show');
+}
+function showLoadModal() {
+  document.getElementById('ioTitle').firstChild.nodeValue = 'Load Palette ';
+  document.getElementById('ioLabel').textContent = 'Paste palette JSON here';
+  document.getElementById('ioHelp').textContent = 'Paste text you saved earlier, then press Load.';
+  const ta = document.getElementById('ioText');
+  ta.value = ''; ta.readOnly = false;
+  document.getElementById('ioApply').style.display = '';
+  document.getElementById('ioCopy').style.display = 'none';
+  document.getElementById('ioDownload').style.display = 'none';
+  document.getElementById('ioModal').classList.add('show');
+}
+// (showShareModal removed for safety — no automatic URL-based sharing.
+//  Users transmit palettes by exporting a .txt file via the Save button.)
+function downloadTxt() {
+  const blob = new Blob([paletteToJSON()], { type: 'text/plain' });
+  const a = document.createElement('a');
+  const safeName = (palette.name || 'palette').replace(/[^a-z0-9_-]+/gi, '_');
+  a.href = URL.createObjectURL(blob);
+  a.download = safeName + '.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+function copyText() {
+  const txt = document.getElementById('ioText').value;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showBanner('Copied!'), () => fallbackCopy(txt));
+  } else fallbackCopy(txt);
+}
+function fallbackCopy(txt) {
+  const ta = document.getElementById('ioText');
+  ta.select(); ta.setSelectionRange(0, txt.length);
+  try { document.execCommand('copy'); showBanner('Copied!'); } catch(e) { showBanner('Copy failed'); }
+}
+
+// ============== EXAMPLES ==============
+const EXAMPLES = [
+  {
+    name: 'Mary Had a Little Lamb (Night)',
+    theme: 'night',
+    settings: { instrument: 'bells', volume: -6, reverb: 0.5, octaveShift: 0 },
+    notation: 'E D C D | E E E | D D D | E G G | E D C D | E E E E | D D E D | C',
+    contributor: 'Mary Lamb',
+    country: 'Scottsboro',
+    targets: [
+      // Smiling moon up top-right
+      { type:'reward', x:0.925, y:0.05,  size:140, label:'', emoji:'', color:'#ffffff', notes:['C5','E5','G5','C6'], reaction:'applause', speechText:'Yay!', anim:'swivel' },
+      // Big main row of animals (octave 4) along the bottom
+      { type:'note', x:0.260, y:0.71, size:120, color:'#ffd93d', label:'C', notes:['C4'], emoji:'🐑', anim:'bounce' },
+      { type:'note', x:0.365, y:0.71, size:120, color:'#ff6bc1', label:'D', notes:['D4'], emoji:'🐰', anim:'bounce' },
+      { type:'note', x:0.466, y:0.71, size:120, color:'#9775fa', label:'E', notes:['E4'], emoji:'🦉', anim:'float'  },
+      { type:'note', x:0.565, y:0.71, size:120, color:'#4dabf7', label:'G', notes:['G4'], emoji:'🐭', anim:'wobble' },
+      // Small upper row, same colors / animals, one octave higher (octave 5)
+      { type:'note', x:0.359, y:0.30, size:60,  color:'#ffd93d', label:'C', notes:['C5'], emoji:'🐑', anim:'bounce' },
+      { type:'note', x:0.418, y:0.29, size:60,  color:'#ff6bc1', label:'D', notes:['D5'], emoji:'🐰', anim:'bounce' },
+      { type:'note', x:0.470, y:0.30, size:60,  color:'#9775fa', label:'E', notes:['E5'], emoji:'🦉', anim:'float'  },
+      { type:'note', x:0.520, y:0.29, size:60,  color:'#4dabf7', label:'G', notes:['G5'], emoji:'🐭', anim:'wobble' },
+      // Instrument switches scattered around the stage
+      { type:'instrument', x:0.252, y:0.27, size:60, instrument:'voice',   label:'voice'   },
+      { type:'instrument', x:0.656, y:0.24, size:60, instrument:'piano',   label:'piano'   },
+      { type:'instrument', x:0.279, y:0.895, size:60, instrument:'bells',   label:'bells'   },
+      { type:'instrument', x:0.580, y:0.86,  size:60, instrument:'marimba', label:'marimba' },
+      // Red Mute target in the upper-left
+      { type:'panic', x:0.06, y:0.10, size:56, color:'#dc2626', label:'OFF', emoji:'🔇' }
+    ]
+  },
+  {
+    name: 'Dance Party 🎉',
+    theme: 'sunset',
+    settings: { instrument: 'marimba', volume: -4, reverb: 0.3, octaveShift: 0 },
+    notation: 'C C A   D D E E   G G   ★  ♪ slide along the animals, sweep the jukebox to layer chords ♪',
+    targets: [
+      { type:'note', x:0.15, y:0.30, size:95, color:'#ff6b6b', label:'C',  notes:['C4'],                emoji:'🦄', anim:'rainbow' },
+      { type:'note', x:0.40, y:0.32, size:95, color:'#ffa94d', label:'D',  notes:['D4'],                emoji:'🦋', anim:'dance'   },
+      { type:'note', x:0.65, y:0.30, size:95, color:'#ffd93d', label:'E',  notes:['E4'],                emoji:'🐬', anim:'bounce'  },
+      { type:'note', x:0.87, y:0.40, size:95, color:'#6bcf7f', label:'G',  notes:['G4'],                emoji:'🦊', anim:'spin'    },
+      { type:'note', x:0.18, y:0.60, size:95, color:'#4dabf7', label:'A',  notes:['A4'],                emoji:'🦘', anim:'pulse'   },
+      { type:'note', x:0.42, y:0.64, size:95, color:'#9775fa', label:"C'", notes:['C5'],                emoji:'🐝', anim:'wobble'  },
+      { type:'note', x:0.68, y:0.62, size:105, color:'#ff6bc1', label:'★',  notes:['C4','E4','G4','C5'], emoji:'✨', anim:'rainbow' },
+      { type:'reward', x:0.93, y:0.13, size:130, label:'', notes:['C5','E5','G5'], reaction:'rainbow', speechText:'Wow!', anim:'spin' },
+      { type:'octave',     x:0.10, y:0.85, size:54, octave: 1,            label:'8va+' },
+      { type:'octave',     x:0.22, y:0.85, size:54, octave:-1,            label:'8va−' },
+      { type:'instrument', x:0.38, y:0.85, size:54, instrument:'marimba', label:'marimba' },
+      { type:'instrument', x:0.52, y:0.85, size:54, instrument:'organ',   label:'organ'   },
+      { type:'instrument', x:0.66, y:0.85, size:54, instrument:'bells',   label:'bells'   },
+      { type:'instrument', x:0.80, y:0.85, size:54, instrument:'voice',   label:'voice'   },
+      // 🎶 Jukebox column on the left — Stop at the top, then four backing tracks
+      { type:'backing', x:0.06, y:0.22, size:58, emoji:'⏹', label:'Stop',    backingAction:'stop' },
+      { type:'backing', x:0.06, y:0.38, size:62, emoji:'🎶', label:'Pop',     progression:'I-V-vi-IV',    backingAction:'start', backingInstrument:'pad',    backingBpm:100, anim:'pulse' },
+      { type:'backing', x:0.06, y:0.52, size:62, emoji:'💿', label:'50s',     progression:'I-vi-IV-V',    backingAction:'start', backingInstrument:'piano',  backingBpm:96,  anim:'pulse' },
+      { type:'backing', x:0.06, y:0.66, size:62, emoji:'🎷', label:'Anthem',  progression:'vi-IV-I-V',    backingAction:'start', backingInstrument:'strings',backingBpm:88,  anim:'pulse' },
+      { type:'backing', x:0.06, y:0.80, size:62, emoji:'🎙', label:'Mystic',  progression:'i-VII-VI-VII', backingAction:'start', backingInstrument:'organ',  backingBpm:80,  anim:'pulse' }
+    ]
+  },
+  {
+    name: 'Drum Kit 🥁',
+    theme: 'studio',
+    settings: { instrument: 'piano', volume: -4, reverb: 0.15, octaveShift: 0 },
+    notation: 'Tap each drum to add a bar to the chain — watch them play in time, end with a Crash',
+    targets: [
+      { type:'drum', x:0.16, y:0.32, size:110, emoji:'🥁', label:'K+S',      drumPattern:'kickSnare',       drumMeasures:1, anim:'pulse' },
+      { type:'drum', x:0.36, y:0.32, size:110, emoji:'🥁', label:'2K+S',     drumPattern:'doubleKickSnare', drumMeasures:1, anim:'pulse' },
+      { type:'drum', x:0.56, y:0.32, size:110, emoji:'🦶', label:'4-Floor',  drumPattern:'fourFloor',       drumMeasures:1, anim:'pulse' },
+      { type:'drum', x:0.78, y:0.32, size:110, emoji:'🎷', label:'Shuffle',  drumPattern:'shuffle',         drumMeasures:1, anim:'pulse' },
+      { type:'drum', x:0.30, y:0.62, size:110, emoji:'🥁', label:'Roll',     drumPattern:'roll',            drumMeasures:1, anim:'shake' },
+      { type:'drum', x:0.55, y:0.62, size:110, emoji:'💥', label:'Crash',    drumPattern:'crash',           drumMeasures:1, anim:'pulse' },
+      // Pair the drums with a backing chord progression
+      { type:'backing', x:0.78, y:0.62, size:90, emoji:'🎶', label:'Pop',  progression:'I-V-vi-IV', backingAction:'start', backingInstrument:'pad', backingBpm:100, anim:'pulse' },
+      { type:'backing', x:0.94, y:0.62, size:78, emoji:'⏹', label:'Stop', backingAction:'stop' }
+    ]
+  },
+  {
+    name: 'C Major Scale (Piano)',
+    theme: 'studio',
+    settings: { instrument: 'piano', volume: -6, reverb: 0.2, octaveShift: 0 },
+    notation: 'C D E F G A B C',
+    targets: [
+      { type:'note', x:0.10, y:0.55, size:72, color:'#ff6b6b', label:'C',  notes:['C4'] },
+      { type:'note', x:0.22, y:0.48, size:72, color:'#ffa94d', label:'D',  notes:['D4'] },
+      { type:'note', x:0.34, y:0.42, size:72, color:'#ffd93d', label:'E',  notes:['E4'] },
+      { type:'note', x:0.46, y:0.38, size:72, color:'#6bcf7f', label:'F',  notes:['F4'] },
+      { type:'note', x:0.58, y:0.42, size:72, color:'#4dabf7', label:'G',  notes:['G4'] },
+      { type:'note', x:0.70, y:0.48, size:72, color:'#9775fa', label:'A',  notes:['A4'] },
+      { type:'note', x:0.82, y:0.55, size:72, color:'#ff6bc1', label:'B',  notes:['B4'] },
+      { type:'note', x:0.92, y:0.62, size:72, color:'#ffffff', label:"C'", notes:['C5'] }
+    ]
+  },
+  {
+    name: 'Ocean Dream (Pad chords)',
+    theme: 'ocean',
+    settings: { instrument: 'pad', volume: -8, reverb: 0.7, octaveShift: 0 },
+    targets: [
+      { type:'note', x:0.20, y:0.30, size:96, color:'#4dabf7', label:'C',  notes:['C4','E4','G4'], emoji:'🐟', anim:'swim' },
+      { type:'note', x:0.50, y:0.38, size:96, color:'#9775fa', label:'Am', notes:['A3','C4','E4'], emoji:'🐬', anim:'swim' },
+      { type:'note', x:0.80, y:0.30, size:96, color:'#34d399', label:'F',  notes:['F3','A3','C4'], emoji:'🌊', anim:'drift' },
+      { type:'note', x:0.35, y:0.62, size:96, color:'#ff6bc1', label:'G',  notes:['G3','B3','D4'], emoji:'⭐', anim:'float' },
+      { type:'note', x:0.65, y:0.62, size:96, color:'#ffd93d', label:'Em', notes:['E3','G3','B3'], emoji:'🪷', anim:'float' }
+    ]
+  },
+  {
+    name: 'Pentatonic Bells',
+    theme: 'night',
+    settings: { instrument: 'bells', volume: -6, reverb: 0.5, octaveShift: 0 },
+    targets: [
+      { type:'reward', x:0.88, y:0.18, size:120, label:'', notes:['G5','B5','D6'], reaction:'sparkles', anim:'swivel' },
+      { type:'note', x:0.15, y:0.70, size:78, color:'#ffd93d', label:'C',  notes:['C4'], emoji:'⭐', anim:'float' },
+      { type:'note', x:0.30, y:0.55, size:78, color:'#9775fa', label:'D',  notes:['D4'], emoji:'🌟', anim:'float' },
+      { type:'note', x:0.45, y:0.40, size:78, color:'#ff6bc1', label:'E',  notes:['E4'], emoji:'🌙', anim:'drift' },
+      { type:'note', x:0.60, y:0.40, size:78, color:'#4dabf7', label:'G',  notes:['G4'], emoji:'⭐', anim:'float' },
+      { type:'note', x:0.75, y:0.55, size:78, color:'#a78bfa', label:'A',  notes:['A4'], emoji:'🌟', anim:'float' },
+      { type:'note', x:0.90, y:0.70, size:78, color:'#ffffff', label:"C'", notes:['C5'], emoji:'⭐', anim:'float' }
+    ]
+  },
+  {
+    name: 'Sunset Chord Pad',
+    theme: 'sunset',
+    settings: { instrument: 'strings', volume: -6, reverb: 0.4, octaveShift: 0 },
+    targets: [
+      { type:'note', x:0.20, y:0.28, size:100, color:'#ff6b6b', label:'C',  notes:['C4','E4','G4'], emoji:'☀️' },
+      { type:'note', x:0.50, y:0.28, size:100, color:'#ffa94d', label:'F',  notes:['F4','A4','C5'], emoji:'🌅' },
+      { type:'note', x:0.80, y:0.28, size:100, color:'#ffd93d', label:'G',  notes:['G4','B4','D5'], emoji:'🔥' },
+      { type:'instrument', x:0.20, y:0.62, size:70, instrument:'pad',     label:'pad' },
+      { type:'instrument', x:0.40, y:0.62, size:70, instrument:'strings', label:'strings' },
+      { type:'instrument', x:0.60, y:0.62, size:70, instrument:'bells',   label:'bells' },
+      { type:'octave',     x:0.80, y:0.62, size:70, octave:1,             label:'8va+1' },
+      { type:'octave',     x:0.92, y:0.78, size:60, octave:-1,            label:'8va−1' },
+      { type:'effect',     x:0.10, y:0.78, size:60, effect:0.8,           label:'🌀 80%' },
+      { type:'effect',     x:0.25, y:0.78, size:60, effect:0.1,           label:'🌀 10%' }
+    ]
+  },
+  {
+    name: 'La-La Choir (Voice)',
+    theme: 'sunset',
+    settings: { instrument: 'voice', volume: -4, reverb: 0.6, octaveShift: 0 },
+    targets: [
+      { type:'note', x:0.12, y:0.55, size:78, color:'#ff6bc1', label:'la',  notes:['C4'], emoji:'🎶', anim:'float' },
+      { type:'note', x:0.26, y:0.45, size:78, color:'#ffa94d', label:'la',  notes:['D4'], emoji:'🎶', anim:'float' },
+      { type:'note', x:0.40, y:0.38, size:78, color:'#ffd93d', label:'la',  notes:['E4'], emoji:'🎶', anim:'float' },
+      { type:'note', x:0.54, y:0.38, size:78, color:'#6bcf7f', label:'la',  notes:['G4'], emoji:'🎶', anim:'float' },
+      { type:'note', x:0.68, y:0.45, size:78, color:'#4dabf7', label:'la',  notes:['A4'], emoji:'🎶', anim:'float' },
+      { type:'note', x:0.82, y:0.55, size:78, color:'#9775fa', label:"la'", notes:['C5'], emoji:'🎶', anim:'float' },
+      { type:'note', x:0.40, y:0.72, size:96, color:'#e11d48', label:'chord', notes:['C4','E4','G4','C5'], emoji:'✨' },
+      { type:'note', x:0.60, y:0.72, size:96, color:'#a78bfa', label:'chord', notes:['F4','A4','C5','F5'], emoji:'✨' },
+      { type:'instrument', x:0.10, y:0.85, size:60, instrument:'voice',   label:'voice' },
+      { type:'instrument', x:0.25, y:0.85, size:60, instrument:'violin',  label:'violin' },
+      { type:'instrument', x:0.40, y:0.85, size:60, instrument:'flute',   label:'flute' },
+      { type:'instrument', x:0.55, y:0.85, size:60, instrument:'strings', label:'strings' }
+    ]
+  },
+  {
+    name: 'Jungle Drift (Marimba)',
+    theme: 'studio',
+    settings: { instrument: 'marimba', volume: -6, reverb: 0.3, octaveShift: 0 },
+    targets: [
+      { type:'note', x:0.15, y:0.30, size:70, color:'#6bcf7f', label:'C',  notes:['C4'], emoji:'🍃', anim:'drift' },
+      { type:'note', x:0.30, y:0.50, size:70, color:'#34d399', label:'D',  notes:['D4'], emoji:'🦋', anim:'fly'   },
+      { type:'note', x:0.45, y:0.70, size:70, color:'#84cc16', label:'E',  notes:['E4'], emoji:'🌺', anim:'float' },
+      { type:'note', x:0.60, y:0.50, size:70, color:'#a78bfa', label:'G',  notes:['G4'], emoji:'🐦', anim:'fly'   },
+      { type:'note', x:0.75, y:0.30, size:70, color:'#f59e0b', label:'A',  notes:['A4'], emoji:'🌸', anim:'float' },
+      { type:'note', x:0.90, y:0.50, size:70, color:'#06b6d4', label:"C'", notes:['C5'], emoji:'🍀', anim:'drift' }
+    ]
+  }
+];
+
+function showExamples() {
+  const list = document.getElementById('examplesList');
+  list.innerHTML = '';
+  for (const ex of EXAMPLES) {
+    const item = document.createElement('div');
+    item.className = 'example-item';
+    item.innerHTML = `<div class="meta"><b>${escapeHtml(ex.name)}</b><div style="font-size:11px;color:rgba(255,255,255,0.55)">${ex.theme} · ${ex.targets.length} targets · ${ex.settings.instrument}</div></div>`;
+    const btn = document.createElement('button');
+    btn.className = 'btn primary'; btn.textContent = 'Load';
+    btn.onclick = () => {
+      const copy = JSON.parse(JSON.stringify(ex));
+      // Always include the standard red Mute/All-Off target unless one's
+      // already in the example. User can delete it like any other target.
+      if (!copy.targets.some(t => t.type === 'panic')) {
+        copy.targets.push(makePanicTarget());
+      }
+      // Night palettes get a smiley moon by default if the example didn't ship
+      // with one. (Safety net in case the example data is older than the build.)
+      if (copy.theme === 'night' && !copy.targets.some(t => t.type === 'reward')) {
+        copy.targets.push({
+          id: 'moon_' + Math.random().toString(36).slice(2, 7),
+          type: 'reward',
+          x: 0.90, y: 0.16, size: 95,
+          label: '', emoji: '', color: '#ffd93d',
+          notes: ['C5','E5','G5','C6'],
+          reaction: 'confetti', speechText: 'Yay!',
+          anim: 'float'
+        });
+      }
+      applyPalette(copy);
+      scheduleSave();
+      document.getElementById('examplesModal').classList.remove('show');
+      showBanner(`Loaded: ${ex.name}`);
+    };
+    item.appendChild(btn);
+    list.appendChild(item);
+  }
+  document.getElementById('examplesModal').classList.add('show');
+}
+
+// ============== UI ==============
+function showBanner(msg, duration) {
+  const b = document.getElementById('banner');
+  b.textContent = msg;
+  b.classList.add('show');
+  clearTimeout(b._t);
+  b._t = setTimeout(() => b.classList.remove('show'), duration || 1200);
+}
+
+function maybeShowAttributionBanner() {
+  if (!palette.contributor && !palette.country) return;
+  const name    = (palette.contributor || '').trim();
+  const country = (palette.country     || '').trim();
+  let msg;
+  if (name && country)       msg = `Thank you ${name} from ${country} for this music palette 🎵`;
+  else if (name)             msg = `Thank you ${name} for this music palette 🎵`;
+  else                       msg = `Music palette from ${country} 🎵`;
+  // Long, friendly display so contributors get real recognition — encourages
+  // others to build and share their own palettes.
+  showBanner(msg, 16500);
+}
+
+function wireUI() {
+  document.getElementById('startBtn').onclick = async () => {
+    await ensureAudio();
+    document.getElementById('startScreen').style.display = 'none';
+  };
+
+  document.getElementById('modeBtn').onclick = () => setMode(mode === 'play' ? 'arrange' : 'play');
+  document.getElementById('volMinus').onclick = () => setVolume(palette.settings.volume - 3);
+  document.getElementById('volPlus').onclick  = () => setVolume(palette.settings.volume + 3);
+  document.getElementById('revMinus').onclick = () => setReverb(palette.settings.reverb - 0.1);
+  document.getElementById('revPlus').onclick  = () => setReverb(palette.settings.reverb + 0.1);
+  document.getElementById('panicBtn').onclick = allNotesOff;
+
+  document.getElementById('addBtn').onclick = () => {
+    const t = addTarget('note');
+    openEditModal(t.id);
+  };
+
+  document.getElementById('themeBtn').onclick = () => {
+    const list = document.getElementById('themeList');
+    list.innerHTML = '';
+    for (const th of [['studio','🎛 Studio'],['ocean','🌊 Ocean'],['sunset','🌅 Sunset'],['night','🌙 Night']]) {
+      const el = document.createElement('div');
+      el.className = 'type-pick' + (th[0] === palette.theme ? ' selected' : '');
+      el.textContent = th[1];
+      el.onclick = () => { setTheme(th[0]); document.getElementById('themeModal').classList.remove('show'); };
+      list.appendChild(el);
+    }
+    document.getElementById('themeModal').classList.add('show');
+  };
+  document.getElementById('closeTheme').onclick = () => document.getElementById('themeModal').classList.remove('show');
+  document.getElementById('closeExamples').onclick = () => document.getElementById('examplesModal').classList.remove('show');
+  document.getElementById('examplesBtn').onclick = showExamples;
+  document.getElementById('saveBtn').onclick   = showSaveModal;
+  document.getElementById('loadBtn').onclick   = showLoadModal;
+  document.getElementById('clearBtn').onclick  = () => {
+    if (confirm('Remove all targets from this palette?\n(A red Mute/All-Off target will be kept by default — you can delete it too if you want.)')) {
+      palette.targets = [makePanicTarget()];
+      renderTargets();
+      scheduleSave();
+    }
+  };
+
+  document.getElementById('notationBtn').onclick = editNotation;
+
+  // Palette info / attribution
+  document.getElementById('infoBtn').onclick = () => {
+    document.getElementById('paletteNameInput').value        = palette.name || '';
+    document.getElementById('paletteContributorInput').value = palette.contributor || '';
+    document.getElementById('paletteCountryInput').value     = palette.country || '';
+    document.getElementById('infoModal').classList.add('show');
+  };
+  document.getElementById('closeInfo').onclick = () =>
+    document.getElementById('infoModal').classList.remove('show');
+  document.getElementById('saveInfoBtn').onclick = () => {
+    palette.name        = document.getElementById('paletteNameInput').value.trim()        || 'Untitled palette';
+    palette.contributor = document.getElementById('paletteContributorInput').value.trim() || '';
+    palette.country     = document.getElementById('paletteCountryInput').value.trim()     || '';
+    document.getElementById('infoModal').classList.remove('show');
+    scheduleSave();
+    maybeShowAttributionBanner();
+  };
+
+  // Backing tracks
+  document.getElementById('backingBtn').onclick   = showBackingModal;
+  document.getElementById('closeBacking').onclick = () => document.getElementById('backingModal').classList.remove('show');
+  document.getElementById('backingPlay').onclick  = startBacking;
+  document.getElementById('backingStop').onclick  = stopBacking;
+  document.getElementById('bpmMinus').onclick     = () => setBackingBpm(backingState.bpm - 5);
+  document.getElementById('bpmPlus').onclick      = () => setBackingBpm(backingState.bpm + 5);
+  document.getElementById('backVolMinus').onclick = () => setBackingVolume(backingState.volume - 3);
+  document.getElementById('backVolPlus').onclick  = () => setBackingVolume(backingState.volume + 3);
+  document.getElementById('loopsMinus').onclick   = () => {
+    backingState.maxLoops = Math.max(1, backingState.maxLoops - 1);
+    document.getElementById('loopsLabel').textContent = `${backingState.maxLoops}`;
+  };
+  document.getElementById('loopsPlus').onclick    = () => {
+    backingState.maxLoops = Math.min(16, backingState.maxLoops + 1);
+    document.getElementById('loopsLabel').textContent = `${backingState.maxLoops}`;
+  };
+  document.getElementById('backingInstrument').onchange = (e) => setBackingInstrument(e.target.value);
+
+  document.getElementById('closeEdit').onclick = () => document.getElementById('editModal').classList.remove('show');
+  document.getElementById('saveTargetBtn').onclick = saveTargetEdit;
+  document.getElementById('deleteBtn').onclick = () => {
+    if (confirm('Delete this target?')) {
+      deleteTarget(editingId);
+      document.getElementById('editModal').classList.remove('show');
+    }
+  };
+  document.getElementById('sizeMinus').onclick = () => {
+    const el = document.getElementById('sizeLabel');
+    el.textContent = Math.max(40, parseInt(el.textContent,10) - 10);
+  };
+  document.getElementById('sizePlus').onclick = () => {
+    const el = document.getElementById('sizeLabel');
+    el.textContent = Math.min(220, parseInt(el.textContent,10) + 10);
+  };
+  document.getElementById('drumMeasMinus').onclick = () => {
+    const el = document.getElementById('drumMeasLabel');
+    el.textContent = Math.max(1, parseInt(el.textContent,10) - 1);
+  };
+  document.getElementById('drumMeasPlus').onclick = () => {
+    const el = document.getElementById('drumMeasLabel');
+    el.textContent = Math.min(16, parseInt(el.textContent,10) + 1);
+  };
+
+  document.getElementById('ioCopy').onclick     = copyText;
+  document.getElementById('ioDownload').onclick = downloadTxt;
+  document.getElementById('closeIo').onclick    = () => document.getElementById('ioModal').classList.remove('show');
+  document.getElementById('ioApply').onclick    = () => {
+    try {
+      const p = JSON.parse(document.getElementById('ioText').value);
+      applyPalette(p); scheduleSave();
+      document.getElementById('ioModal').classList.remove('show');
+      showBanner('Palette loaded');
+    } catch (e) { alert('Could not parse JSON: ' + e.message); }
+  };
+
+  window.addEventListener('resize', () => renderTargets());
+  window.addEventListener('orientationchange', () => setTimeout(renderTargets, 200));
+}
+
+// ============== INIT ==============
+// Bump this string to invalidate cached palettes after a build that changed
+// target shapes / theme behavior. Old localStorage + URL hash will be cleared
+// on first load so users immediately see the new examples.
+const APP_VERSION = '2026.05.16.long-credit-emoji-above-v12';
+
+window.addEventListener('DOMContentLoaded', () => {
+  // SAFETY: always strip any palette / hash data from the URL bar on load.
+  // Nothing in the URL ever contains user state or identifying info.
+  try {
+    if (location.hash) {
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    if (localStorage.getItem('musicPaletteVersion') !== APP_VERSION) {
+      localStorage.removeItem('musicPalette');
+      localStorage.setItem('musicPaletteVersion', APP_VERSION);
+    }
+  } catch(e) {}
+
+  setupStage();
+  wireUI();
+  let loaded = false;
+  try { loaded = loadFromLocal(); } catch(e) {}
+  if (!loaded) applyPalette(EXAMPLES[0]);
+  setMode('arrange');
+  renderScenery();
+});
+</script>
+</body>
+</html>
